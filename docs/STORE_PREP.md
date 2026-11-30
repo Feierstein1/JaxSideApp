@@ -64,6 +64,16 @@ the person, **not** tracking, not shared with advertisers (they get totals only)
 | Birth year                                                   | **No** (checked at sign-up, not stored, D36) |                       |                                                     |                                                                                    |
 | Contacts, health, financial, browsing, purchases, crash data | No                                           |                       |                                                     | Add crash data if you add error tracking later                                     |
 
+- **Apple App Privacy as published (2026-11-30):** 11 types, all linked to the person, none for
+  tracking: Email, Emails or Text Messages (chat and direct messages), Photos or Videos, Audio, Other
+  User Content, User ID, Device ID (App Functionality only); Precise and Coarse Location (also
+  Third-Party and Developer's Advertising, Product Personalization); Product Interaction (also
+  Third-Party and Developer's Advertising, Analytics, Product Personalization); **Advertising Data**
+  (the 2-day ad view/tap marks; Third-Party and Developer's Advertising, Analytics). "Third-Party
+  Advertising" is ticked because the ads are for other businesses, even though JaxSide serves them
+  itself with no ad network. Age rating: questionnaire gave 13+, **overridden to 18+**
+  (Age Suitability URL `https://jaxside.com/app/terms`). Encryption: exempt
+  (`usesNonExemptEncryption: false` in `app.json`).
 - **Encrypted in transit:** yes (HTTPS). **Can users request deletion:** yes, in the app.
 - **Tracking (Apple ATT):** none, so no tracking prompt.
 - Privacy Policy URL: `https://jaxside.com/app/privacy` (same text as the app; also
