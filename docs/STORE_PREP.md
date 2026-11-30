@@ -191,6 +191,13 @@ Company and accounts (details in `docs/LLC_PROCESS.md`):
       33702-4305` (taken from D&B), email and work email kenny@jaxside.com. **Accepted
       2026-11-24** (Apple's email): next, sign in at developer.apple.com, accept the Program
       License Agreement and pay the $99 membership
+- [x] App Store Connect app (2026-11-30): **JaxSide**, bundle ID `com.jaxside.app` (registered by
+      hand), SKU `jaxside-ios`, **Apple ID 6841117888** (`ascAppId` in `eas.json`), team JaxSide
+      LLC `TCZ7N89QFD`. App Information, age rating (18+), App Privacy, description, keywords and
+      App Review Information saved; US only, free. First iOS build **1.0.0 (1)** built and uploaded
+      to TestFlight 2026-11-30 (EAS made an App Store Connect API key, ID F78M686AP6, Admin role,
+      for uploads; revoke in App Store Connect → Users and Access → Integrations if ever needed).
+      Not yet submitted for review
 - [x] Google Play Console, organization ($25 once): account `JaxSide LLC`, ID
       5262362696067233378, owner kenfeier@gmail.com; identity, website (Search Console TXT on
       jaxside.com), trader status and both phones verified (2026-11-19). Public phone is a Google
