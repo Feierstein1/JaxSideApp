@@ -7,6 +7,7 @@ import {
   type TextProps,
 } from 'react-native';
 import { DARK } from '@jax/shared';
+import { InsideArrow } from './deco-context';
 
 /**
  * D79: the app typeface is Plus Jakarta Sans (free, Open Font License). Custom fonts on
@@ -55,8 +56,20 @@ function fontFor(style: TextProps['style'], nested: boolean) {
 
 export function Text({ style, ...rest }: TextProps) {
   const nested = useContext(InsideText);
+  const inArrow = useContext(InsideArrow);
   const font = fontFor(style, nested);
-  const node = <RNText {...rest} style={[nested ? null : { color: DARK.text }, style, font]} />;
+  const node = (
+    <RNText
+      {...rest}
+      style={[
+        nested ? null : { color: DARK.text },
+        // D274: in an arrow-ended control, no extra font padding and centered lines.
+        inArrow && !nested ? { includeFontPadding: false, textAlignVertical: 'center' } : null,
+        style,
+        font,
+      ]}
+    />
+  );
   return nested ? node : <InsideText.Provider value>{node}</InsideText.Provider>;
 }
 

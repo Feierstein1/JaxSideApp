@@ -20,6 +20,7 @@ import { DARK } from '@jax/shared';
  * Kept in one place so the look can be tuned (or removed) without touching every screen.
  */
 
+import { InsideArrow } from './deco-context';
 import { DECO, decoPath, type DecoShape } from './deco-path';
 
 export { DECO, decoPath, type DecoShape };
@@ -71,7 +72,7 @@ export function DecoBox({
           />
         </Svg>
       ) : null}
-      {children}
+      {shape === 'arrow' ? <InsideArrow.Provider value>{children}</InsideArrow.Provider> : children}
     </View>
   );
 }
