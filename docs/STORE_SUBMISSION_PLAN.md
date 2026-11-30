@@ -179,5 +179,13 @@ logins out; turn review mode off while a review is open.
 > and password below; no code is needed. JaxSide sells nothing in the app: local businesses
 > manage their posts, events and ads on a separate website, jaxside.com.
 
+Apple version (2026-11-30) adds, after the first paragraph: "Please allow location access when
+asked. Every local feature needs it; if you decline, the app shows a screen explaining why, with a
+button to open Settings." and before the last line: "Where to find things: Report is in the "..."
+menu on an opened post or comment. To block someone, tap their username to open their profile,
+then "..." > Block (Account > Blocked users lists them). Delete account is at the bottom of the
+Account tab. Ads are labeled "Sponsored"; their "..." menu has "Why am I seeing this?" and "Report
+this ad"." and ends with "The app is for adults 18+."
+
 Google: Play Console → App content → Sign in details (done for review_google). Apple: App Store
 Connect → App Review Information (when enrolled).
