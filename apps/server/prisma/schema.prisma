@@ -87,11 +87,13 @@ enum PhotoStatus {
 enum ReportReason {
   SPAM
   HARASSMENT
+  SEXUAL_HARASSMENT // D276: unwanted sexual attention or comments
   THREAT
   HATE
   DOXXING
   SEXUAL_CONTENT
   CHILD_SAFETY
+  UNDERAGE // D276: a person who looks under 18 (people only)
   IMPERSONATION
   SCAM
   OTHER
@@ -232,9 +234,11 @@ model User {
   contactMessages ContactMessage[] @relation("ContactFrom")
   contactResolved ContactMessage[] @relation("ContactResolvedBy")
 
-  placeRemovals     PlaceRemoval[]    @relation("RemovalRequester")
-  placeRemovalsDone PlaceRemoval[]    @relation("RemovalResolver")
-  placeVotes        PlaceChangeVote[] @relation("PlaceVoter")
+  placeRemovals     PlaceRemoval[]        @relation("RemovalRequester")
+  placeRemovalsDone PlaceRemoval[]        @relation("RemovalResolver")
+  placeVotes        PlaceChangeVote[]     @relation("PlaceVoter")
+  /// D276: edits this person suggested to places.
+  placeEdits        PlaceEditSuggestion[] @relation("PlaceEditAuthor")
 
   conversationsLow    Conversation[]       @relation("ConversationLow")
   conversationsHigh   Conversation[]       @relation("ConversationHigh")
@@ -512,14 +516,16 @@ model BusinessPlace {
   freeTierSubscription Subscription?
 
   /// D230: events held at this place.
-  events         Event[]
+  events          Event[]
   /// D236: events this place's business hosts (wherever they're held).
-  hostedEvents   Event[]              @relation("EventHostPlace")
+  hostedEvents    Event[]               @relation("EventHostPlace")
   /// D242: the Owner's requested changes to its details.
-  changeRequests PlaceChangeRequest[]
+  changeRequests  PlaceChangeRequest[]
+  /// D276: edits people suggested (an admin approves each).
+  editSuggestions PlaceEditSuggestion[]
   /// D242: set when JaxSide approved an Owner's change; map imports then keep the name,
   /// category, address and pin as they are.
-  detailsSetAt   DateTime?            @db.Timestamptz(3)
+  detailsSetAt    DateTime?             @db.Timestamptz(3)
 
   @@unique([sourceName, sourceId])
   @@index([location], type: Gist)
@@ -1093,8 +1099,8 @@ model Notification {
   eventSessionId String?       @db.Uuid
   eventSession   EventSession? @relation(fields: [eventSessionId], references: [id], onDelete: Cascade)
   /// D269: TOPIC_* notices: the topic.
-  topicId String?    @db.Uuid
-  topic   CityTopic? @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  topicId        String?       @db.Uuid
+  topic          CityTopic?    @relation(fields: [topicId], references: [id], onDelete: Cascade)
 
   @@unique([userId, eventSessionId, type], map: "Notification_event_once", where: raw("\"eventSessionId\" IS NOT NULL"))
   @@index([userId, createdAt])
@@ -3082,4 +3088,33 @@ model HealthAlert {
 model EmailDailyCount {
   day   DateTime @id @db.Date
   count Int      @default(0)
+}
+
+/**
+ * D276: a person suggests fixing a place (new name, wrong category, address, or the pin moved
+ * to where they stand). Only an admin approves (no voting), then it changes for everyone and
+ * map imports keep it. One open suggestion per person per place.
+ */
+model PlaceEditSuggestion {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  placeId          String              @db.Uuid
+  userId           String              @db.Uuid
+  name             String?             @db.VarChar(200)
+  category         String?             @db.VarChar(60)
+  address          String?             @db.VarChar(300)
+  /// The pin, when they asked to move it: the server's own reading of where they stood.
+  latitude         Float?
+  longitude        Float?
+  note             String?             @db.VarChar(500)
+  status           ChangeRequestStatus @default(PENDING)
+  decisionNote     String?             @db.VarChar(500)
+  decidedByAdminId String?             @db.Uuid
+  decidedAt        DateTime?           @db.Timestamptz(3)
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  place            BusinessPlace       @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  user             User                @relation("PlaceEditAuthor", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([placeId, userId], map: "PlaceEditSuggestion_one_open", where: raw("status = 'PENDING'"))
+  @@index([status, createdAt])
+  @@index([userId])
 }

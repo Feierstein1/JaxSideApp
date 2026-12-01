@@ -21,7 +21,7 @@ export interface ReviewItem {
 }
 
 async function load(): Promise<ReviewItem[]> {
-  const [places, events, ads, organizers, placeChanges, names, liveAds, liveEvents] =
+  const [places, events, ads, organizers, placeChanges, edits, names, liveAds, liveEvents] =
     await Promise.all([
       db.businessVerificationRequest.findMany({
         where: { status: 'PENDING' },
@@ -88,6 +88,21 @@ async function load(): Promise<ReviewItem[]> {
           account: { select: { email: true } },
         },
       }),
+      db.placeEditSuggestion.findMany({
+        where: { status: 'PENDING' },
+        take: PER_KIND,
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          address: true,
+          latitude: true,
+          createdAt: true,
+          place: { select: { name: true } },
+          user: { select: { username: true } },
+        },
+      }),
       db.organizerNameRequest.findMany({
         where: { status: 'PENDING' },
         take: PER_KIND,
@@ -130,7 +145,12 @@ async function load(): Promise<ReviewItem[]> {
         },
       }),
     ]);
-  const what = (c: (typeof placeChanges)[number]) =>
+  const what = (c: {
+    name: string | null;
+    category: string | null;
+    address: string | null;
+    latitude: number | null;
+  }) =>
     [
       c.name ? `name → ${c.name}` : null,
       c.category ? `category → ${c.category}` : null,
@@ -187,6 +207,15 @@ async function load(): Promise<ReviewItem[]> {
       title: c.place.name,
       detail: what(c),
       from: c.account.email,
+      sentAt: c.createdAt.toISOString(),
+      href: '/admin/changes',
+    })),
+    ...edits.map((c) => ({
+      kind: 'placeEdit' as const,
+      id: c.id,
+      title: c.place.name,
+      detail: what(c),
+      from: c.user.username,
       sentAt: c.createdAt.toISOString(),
       href: '/admin/changes',
     })),

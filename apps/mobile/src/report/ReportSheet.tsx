@@ -5,6 +5,8 @@ import {
   AD_REPORT_REASONS,
   CONTENT_REPORT_REASONS,
   EVENT_REPORT_REASONS,
+  PERSON_REPORT_REASONS,
+  PERSON_REPORT_TARGETS,
   REPORT_DETAILS_MAX,
   REPORT_REASON_LABELS,
   type ReportReason,
@@ -71,7 +73,9 @@ export function ReportSheet({
     ? AD_REPORT_REASONS
     : target?.type === 'event'
       ? EVENT_REPORT_REASONS
-      : CONTENT_REPORT_REASONS;
+      : target && (PERSON_REPORT_TARGETS as readonly string[]).includes(target.type)
+        ? PERSON_REPORT_REASONS // D276: people can also be reported as under 18
+        : CONTENT_REPORT_REASONS;
   /** D104: the first report shows its guide before the sheet opens; closing it cancels. */
   const [ready, setReady] = useState(false);
   const closeRef = useRef(onClose);
@@ -197,6 +201,11 @@ export function ReportSheet({
                 </Pressable>
               );
             })}
+            {reason === 'UNDERAGE' ? (
+              <Banner icon="information-circle-outline" style={{ marginTop: 6, marginBottom: 0 }}>
+                JaxSide is for adults 18 and over. A moderator will look at this account.
+              </Banner>
+            ) : null}
             {reason === 'CHILD_SAFETY' ? (
               <Banner icon="call-outline" style={{ marginTop: 6, marginBottom: 0 }}>
                 If a child is in immediate danger, call 911.

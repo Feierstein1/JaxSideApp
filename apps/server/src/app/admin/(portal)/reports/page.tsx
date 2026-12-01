@@ -68,7 +68,7 @@ export default async function ReportsQueue({
               </td>
               <td style={td}>
                 {c.reasons.map((r) => (
-                  <Pill key={r} tone={r === 'CHILD_SAFETY' || r === 'THREAT' ? 'alert' : 'muted'}>
+                  <Pill key={r} tone={r === 'CHILD_SAFETY' || r === 'UNDERAGE' || r === 'THREAT' ? 'alert' : 'muted'}>
                     {words(r)}
                   </Pill>
                 ))}

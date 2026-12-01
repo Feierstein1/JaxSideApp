@@ -803,7 +803,7 @@ export function ChangeDecision({
   kind,
   id,
 }: {
-  kind: 'place-changes' | 'organizer-names';
+  kind: 'place-changes' | 'place-edits' | 'organizer-names';
   id: string;
 }) {
   const [note, setNote] = useState('');

@@ -24,3 +24,25 @@ describe('ad report reasons', () => {
     expect(AD_REPORT_REASONS).toContain('OTHER');
   });
 });
+
+// D276: "under 18" is for people only; "sexual harassment" works on posts and people.
+describe('person and harassment reasons (D276)', () => {
+  const person = { type: 'user', username: 'some_user' } as const;
+  const chat = { type: 'chat', username: 'some_user' } as const;
+
+  it('"under 18" applies to people, not to posts or comments', () => {
+    expect(ok(person, 'UNDERAGE')).toBe(true);
+    expect(ok(chat, 'UNDERAGE')).toBe(true);
+    expect(ok(post, 'UNDERAGE')).toBe(false);
+    expect(ok({ type: 'comment', id: post.id }, 'UNDERAGE')).toBe(false);
+    expect(ok(ad, 'UNDERAGE')).toBe(false);
+    expect(CONTENT_REPORT_REASONS).not.toContain('UNDERAGE');
+  });
+
+  it('sexual and general harassment are both reasons for posts and people', () => {
+    expect(ok(post, 'SEXUAL_HARASSMENT')).toBe(true);
+    expect(ok(post, 'HARASSMENT')).toBe(true);
+    expect(ok(person, 'SEXUAL_HARASSMENT')).toBe(true);
+    expect(ok(ad, 'SEXUAL_HARASSMENT')).toBe(false);
+  });
+});

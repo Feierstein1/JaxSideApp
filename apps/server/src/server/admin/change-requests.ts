@@ -1,5 +1,5 @@
 import type { AdminChangeDecision } from '@jax/shared';
-import type { ChangeRequestStatus } from '@/generated/prisma/client';
+import type { ChangeRequestStatus, Prisma } from '@/generated/prisma/client';
 import { db } from '../db';
 import { normalizeName } from '../directory/osm';
 import { ApiError } from '../http';
@@ -84,6 +84,33 @@ export async function listOrganizerNameChanges(status: ChangeRequestStatus = 'PE
   );
 }
 
+/** Writes approved details onto a place (D242 owner changes and D276 people's edits alike). */
+async function applyPlaceDetails(
+  tx: Prisma.TransactionClient,
+  placeId: string,
+  c: {
+    name: string | null;
+    category: string | null;
+    address: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  },
+  now: Date,
+) {
+  await tx.$executeRaw`
+    UPDATE "BusinessPlace" SET
+      name = COALESCE(${c.name}, name),
+      "nameNormalized" = COALESCE(${c.name ? normalizeName(c.name).slice(0, 200) : null}, "nameNormalized"),
+      category = COALESCE(${c.category}, category),
+      address = COALESCE(${c.address}, address),
+      latitude = COALESCE(${c.latitude}::float8, latitude),
+      longitude = COALESCE(${c.longitude}::float8, longitude),
+      location = CASE WHEN ${c.latitude}::float8 IS NULL THEN location
+                      ELSE ST_SetSRID(ST_MakePoint(${c.longitude}::float8, ${c.latitude}::float8), 4326)::geography END,
+      "detailsSetAt" = ${now}, "updatedAt" = ${now}
+    WHERE id = ${placeId}::uuid`;
+}
+
 const closed = () =>
   new ApiError(409, 'ALREADY_DECIDED', 'This request was already decided or taken back.');
 
@@ -118,19 +145,7 @@ export async function decidePlaceChange(
           throw new ApiError(409, 'OUTSIDE_SERVICE_AREA', 'The new pin is outside Duval County.');
         }
       }
-      const name = req.name;
-      await tx.$executeRaw`
-        UPDATE "BusinessPlace" SET
-          name = COALESCE(${name}, name),
-          "nameNormalized" = COALESCE(${name ? normalizeName(name).slice(0, 200) : null}, "nameNormalized"),
-          category = COALESCE(${req.category}, category),
-          address = COALESCE(${req.address}, address),
-          latitude = COALESCE(${req.latitude}::float8, latitude),
-          longitude = COALESCE(${req.longitude}::float8, longitude),
-          location = CASE WHEN ${req.latitude}::float8 IS NULL THEN location
-                          ELSE ST_SetSRID(ST_MakePoint(${req.longitude}::float8, ${req.latitude}::float8), 4326)::geography END,
-          "detailsSetAt" = ${now}, "updatedAt" = ${now}
-        WHERE id = ${req.placeId}::uuid`;
+      await applyPlaceDetails(tx, req.placeId, req, now);
     }
     await tx.placeChangeRequest.update({
       where: { id },
@@ -197,6 +212,85 @@ export async function decideOrganizerName(
         body: d.decision === 'approve' ? 'Your events show the new name now.' : d.note,
         link: '/organizer',
         createdAt: now,
+      },
+    });
+  });
+}
+
+/** D276: edits people suggested to places, waiting for an admin (or decided, newest first). */
+export async function listPlaceEdits(status: ChangeRequestStatus = 'PENDING', page = 1) {
+  const where = { status };
+  const [rows, total] = await Promise.all([
+    db.placeEditSuggestion.findMany({
+      where,
+      orderBy: { createdAt: status === 'PENDING' ? 'asc' : 'desc' },
+      ...pageWindow(page),
+      include: {
+        place: {
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            address: true,
+            latitude: true,
+            longitude: true,
+          },
+        },
+        user: { select: { id: true, username: true } },
+      },
+    }),
+    db.placeEditSuggestion.count({ where }),
+  ]);
+  return toPage(
+    rows.map((r) => ({
+      id: r.id,
+      place: r.place,
+      from: r.user.username,
+      name: r.name,
+      category: r.category,
+      address: r.address,
+      latitude: r.latitude,
+      longitude: r.longitude,
+      note: r.note,
+      status: r.status,
+      decisionNote: r.decisionNote,
+      createdAt: r.createdAt.toISOString(),
+    })),
+    total,
+    page,
+  );
+}
+
+/**
+ * D276: approve (the change goes live for everyone and map imports keep it) or turn down a
+ * person's suggested edit. A new pin must be inside Duval.
+ */
+export async function decidePlaceEdit(
+  adminId: string,
+  id: string,
+  d: AdminChangeDecision,
+  now = new Date(),
+) {
+  await db.$transaction(async (tx) => {
+    const [r] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "PlaceEditSuggestion" WHERE id = ${id}::uuid AND status = 'PENDING' FOR UPDATE`;
+    if (!r) throw closed();
+    const req = await tx.placeEditSuggestion.findUniqueOrThrow({ where: { id } });
+    if (d.decision === 'approve') {
+      if (req.latitude !== null && req.longitude !== null) {
+        if (!(await isInServiceArea(db, req.latitude, req.longitude))) {
+          throw new ApiError(409, 'OUTSIDE_SERVICE_AREA', 'The new pin is outside Duval County.');
+        }
+      }
+      await applyPlaceDetails(tx, req.placeId, req, now);
+    }
+    await tx.placeEditSuggestion.update({
+      where: { id },
+      data: {
+        status: d.decision === 'approve' ? 'APPROVED' : 'REJECTED',
+        decisionNote: d.decision === 'reject' ? (d.note ?? null) : null,
+        decidedByAdminId: adminId,
+        decidedAt: now,
       },
     });
   });

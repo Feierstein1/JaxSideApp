@@ -5,11 +5,13 @@ import { locationReadingSchema } from './location';
 export const REPORT_REASONS = [
   'SPAM',
   'HARASSMENT',
+  'SEXUAL_HARASSMENT', // D276
   'THREAT',
   'HATE',
   'DOXXING',
   'SEXUAL_CONTENT',
   'CHILD_SAFETY',
+  'UNDERAGE', // D276: people only (accounts, area chat, event chat)
   'IMPERSONATION',
   'SCAM',
   'SELF_PROMOTION', // D227
@@ -28,12 +30,14 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   SPAM: 'Spam',
-  HARASSMENT: 'Harassment or bullying',
+  HARASSMENT: 'General harassment or bullying',
+  SEXUAL_HARASSMENT: 'Sexual harassment',
   THREAT: 'Threat or violence',
   HATE: 'Hate',
   DOXXING: 'Sharing private information',
   SEXUAL_CONTENT: 'Sexual content',
   CHILD_SAFETY: 'Child safety',
+  UNDERAGE: 'This person is under 18',
   IMPERSONATION: 'Impersonation',
   SCAM: 'Scam or fraud',
   SELF_PROMOTION: 'Advertising or self-promotion',
@@ -71,6 +75,12 @@ export const EVENT_REPORT_REASONS = [
 
 /** The reasons for everything else (posts, comments, photos, people, messages, topics). */
 export const CONTENT_REPORT_REASONS = REPORT_REASONS.filter(
+  (r) => !r.startsWith('AD_') && !r.startsWith('EVENT_') && r !== 'UNDERAGE',
+) as Exclude<ReportReason, `AD_${string}` | `EVENT_${string}` | 'UNDERAGE'>[];
+
+/** D276: what you report a person (not their post) for: the content reasons plus "under 18". */
+export const PERSON_REPORT_TARGETS = ['user', 'chat', 'eventChat'] as const;
+export const PERSON_REPORT_REASONS = REPORT_REASONS.filter(
   (r) => !r.startsWith('AD_') && !r.startsWith('EVENT_'),
 ) as Exclude<ReportReason, `AD_${string}` | `EVENT_${string}`>[];
 
@@ -122,7 +132,9 @@ export const reportCreateSchema = z
         ? (AD_REPORT_REASONS as readonly string[]).includes(r.reason)
         : r.target.type === 'event'
           ? (EVENT_REPORT_REASONS as readonly string[]).includes(r.reason)
-          : !r.reason.startsWith('AD_') && !r.reason.startsWith('EVENT_'),
+          : (PERSON_REPORT_TARGETS as readonly string[]).includes(r.target.type)
+            ? (PERSON_REPORT_REASONS as readonly string[]).includes(r.reason)
+            : (CONTENT_REPORT_REASONS as readonly string[]).includes(r.reason),
     { path: ['reason'], message: 'That reason doesn’t apply here' },
   );
 

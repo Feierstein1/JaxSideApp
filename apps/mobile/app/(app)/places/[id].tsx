@@ -253,6 +253,27 @@ export default function PlaceScreen() {
         {place.withinRoomRadius ? (
           <Pressable
             accessibilityRole="button"
+            onPress={() =>
+              router.push({
+                pathname: '/places/edit',
+                params: {
+                  placeId: place.id,
+                  name: place.name,
+                  category: place.category,
+                  ...(place.address ? { address: place.address } : {}),
+                },
+              })
+            }
+            hitSlop={8}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}
+          >
+            <Ionicons name="create-outline" size={16} color={DARK.textMuted} />
+            <Text style={[TYPE.caption, { color: DARK.textMuted }]}>Suggest an edit</Text>
+          </Pressable>
+        ) : null}
+        {place.withinRoomRadius ? (
+          <Pressable
+            accessibilityRole="button"
             onPress={() => void askRemoval()}
 
             hitSlop={8}

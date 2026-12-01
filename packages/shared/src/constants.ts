@@ -248,6 +248,8 @@ export const CONFIG_DEFAULTS = {
   /** D147: accounts must be this many days old to start a topic (posting in one is fine). */
   'topics.createMinAccountDays': 5,
   'rateLimit.placeRemoval.perDay': 5,
+  /** D276: "Suggest an edit" on a place, per person. */
+  'rateLimit.placeEdit.perDay': 5,
   /** Places within this distance with a similar name are shown as possible duplicates. */
   'submission.duplicateRadiusMeters': 300,
   'rateLimit.guestSession.perDayPerInstallation': 3,

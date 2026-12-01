@@ -89,7 +89,7 @@ const reportWhere = (ref: CaseRef): Prisma.ReportWhereInput =>
 const preview = (s: string, n = 140) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Most urgent first: child safety and threats, then held content, then by report count. */
-const URGENT: ReportReason[] = ['CHILD_SAFETY', 'THREAT'];
+const URGENT: ReportReason[] = ['CHILD_SAFETY', 'UNDERAGE', 'THREAT'];
 
 // ───────────────────────────── Queue ─────────────────────────────
 

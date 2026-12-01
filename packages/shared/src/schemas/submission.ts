@@ -39,6 +39,30 @@ export const submissionCreateSchema = z.strictObject({
 });
 
 /**
+ * D276: suggest a fix to a listed place (new name, wrong category, address, or the pin moved to
+ * where you stand: `movePin` uses the server's own reading, never coordinates you send). At
+ * least one change; an admin approves it before anyone sees it.
+ */
+export const placeEditSuggestSchema = z
+  .strictObject({
+    reading: locationReadingSchema,
+    name: placeName.optional(),
+    category: z.enum(SUBMIT_CATEGORIES as unknown as [string, ...string[]]).optional(),
+    address: z.string().trim().min(5, 'Enter the full address').max(300).optional(),
+    movePin: z.literal(true).optional(),
+    note: z.string().trim().max(500).optional(),
+    confirmWarning: z.literal(true).optional(),
+  })
+  .refine(
+    (r) =>
+      r.name !== undefined ||
+      r.category !== undefined ||
+      r.address !== undefined ||
+      r.movePin !== undefined,
+    { path: ['name'], message: 'Change at least one thing' },
+  );
+
+/**
  * D146: an admin adds a place directly (no suggestion or votes). The pin is typed in
  * ("30.3274, -81.6588", e.g. copied from a map app); it must be inside Duval.
  */

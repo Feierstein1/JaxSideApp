@@ -65,6 +65,7 @@ import * as topicFollow from '@/app/api/v1/topics/[id]/follow/route';
 import * as topicOne from '@/app/api/v1/topics/[id]/route';
 import * as pollSuggest from '@/app/api/v1/polls/suggestions/route';
 import * as placeRemoval from '@/app/api/v1/places/[id]/removal/route';
+import * as placeEdit from '@/app/api/v1/places/[id]/edit/route';
 import * as friendRequests from '@/app/api/v1/friends/requests/route';
 import * as friendRequest from '@/app/api/v1/friends/requests/[id]/route';
 import * as friendAccept from '@/app/api/v1/friends/requests/[id]/accept/route';
@@ -489,6 +490,16 @@ const ROWS: Row[] = [
     id: 'place',
     location: false,
     body: (at) => ({ reading: r(at) }),
+  },
+  {
+    // D276: same gates as removal; see place-edits.test.ts.
+    route: 'places/[id]/edit',
+    method: 'POST',
+    handler: h(placeEdit, 'POST'),
+    auth: true,
+    id: 'place',
+    location: false,
+    body: (at) => ({ reading: r(at), name: 'New Name' }),
   },
   {
     // Table accounts are brand new (refused before the location check); see polls.test.ts.
