@@ -1154,3 +1154,5 @@ Meetups/RSVPs · sponsored content / ads / subscriptions · phone push notificat
 | 2026-11-23 | D274 | Two-step off now also skips the first authenticator setup (sign-in and the session check); production still always requires it. `admin-two-step-off.test.ts` updated (23 pass with `admin-auth`) |
 
 - 2026-12-01: D274 published to the Android `staging` channel (update group 0b4fabf2-fcf7-4bb6-8728-22fda28a763b, runtime e458ac49…). Published from a temporary worktree with `app.json` restored to its build-23 state (version 0.1.0, no iOS encryption flag), because the 1.0.0 bump and the iOS flag changed the fingerprint to 6d650423…, which build 23 can't receive. Two stray updates on runtime 6d650423… (bd2691da…, 98deee2b…) are harmless. The next store build carries 1.0.0 and needs its own OTA runtime.
+
+- 2026-12-01 (D275): a place's Discussion now matches Home's "Near you": post-type tabs in the black bar with the stepped edge, then the centered title with the refresh button at the far right (`apps/mobile/app/(app)/places/[id].tsx`). Layout only; not yet published to phones.

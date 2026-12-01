@@ -27,6 +27,7 @@ import { PlaceRatingCard } from '@/places/PlaceRating';
 import { social } from '@/social/api';
 import { Text } from '@/text';
 import { RADIUS, SPACE, TYPE } from '@/tokens';
+import { StepEdge } from '@/deco';
 import { ErrorState, FloatingButton, RefreshButton, SectionTitle, useToast } from '@/ui';
 import { showAlert } from '@/dialog';
 import { ensureGuide } from '@/guides/guide';
@@ -280,24 +281,27 @@ export default function PlaceScreen() {
             header={
               <>
                 {hero}
-                <SectionTitle
-                  action={
-                    <RefreshButton size={32} onPress={() => void refreshRoom()} busy={refreshing} />
-                  }
-                >
-                  Discussion
-                </SectionTitle>
-                {/* D75: the same post-type tabs as Home. */}
+                {/* D75 / D275: laid out like Home: the post-type tabs in the black bar first, then
+                    the centered art deco title with the refresh button at the far right. */}
+                <View style={{ backgroundColor: DARK.bar, paddingHorizontal: 12, paddingTop: 4 }}>
+                  <PostTypeTabs value={type} onChange={setType} />
+                </View>
+                <StepEdge />
                 <View
                   style={{
-                    marginHorizontal: SPACE.md,
-                    marginBottom: 6,
-                    paddingHorizontal: 4,
-                    borderRadius: RADIUS.md,
-                    backgroundColor: DARK.card,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingHorizontal: 12,
+                    marginTop: 4,
                   }}
                 >
-                  <PostTypeTabs value={type} onChange={setType} />
+                  <View style={{ width: 30 }} />
+                  <View style={{ flex: 1 }}>
+                    <SectionTitle center>Discussion</SectionTitle>
+                  </View>
+                  <View style={{ width: 30 }}>
+                    <RefreshButton size={30} onPress={() => void refreshRoom()} busy={refreshing} />
+                  </View>
                 </View>
               </>
             }
