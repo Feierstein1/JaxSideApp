@@ -74,6 +74,14 @@ the person, **not** tracking, not shared with advertisers (they get totals only)
   itself with no ad network. Age rating: questionnaire gave 13+, **overridden to 18+**
   (Age Suitability URL `https://jaxside.com/app/terms`). Encryption: exempt
   (`usesNonExemptEncryption: false` in `app.json`).
+- **Google Data safety, corrected 2026-12-02** (it listed only location before): all Collected,
+  none Shared, none ephemeral. Required: approximate and precise location (app functionality,
+  fraud prevention, personalization, advertising), user IDs (account management, app
+  functionality), app interactions (app functionality, analytics, advertising, personalization),
+  device or other IDs (fraud prevention, account management). Optional: email (account management,
+  fraud prevention), other in-app messages and other user-generated content (app functionality,
+  fraud prevention), photos, videos, voice recordings (app functionality). Sign in details note
+  shortened to fit 500 characters and ends with the "sells nothing in the app" sentence.
 - **Encrypted in transit:** yes (HTTPS). **Can users request deletion:** yes, in the app.
 - **Tracking (Apple ATT):** none, so no tracking prompt.
 - Privacy Policy URL: `https://jaxside.com/app/privacy` (same text as the app; also
