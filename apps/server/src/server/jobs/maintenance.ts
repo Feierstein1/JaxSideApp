@@ -17,6 +17,7 @@ import { getConfig } from '../config';
 import {
   endFinishedEventAds,
   grantLaunchCredits,
+  grantPlanCredits,
   placeOrganizers,
   rollPlans,
 } from '../plans/lifecycle';
@@ -67,6 +68,8 @@ export interface MaintenanceReport extends Partial<Omit<RetentionReport, 'notifi
   /** D278: organizers put on ORGANIZER; organizers given their launch boost credits. */
   organizersPlaced?: number;
   launchCreditsGranted?: number;
+  /** D279: plans' monthly boost credits given. */
+  planCreditsGranted?: number;
   planEndingNotices?: number;
   eventAdsEnded?: number;
   boostsEnded?: number;
@@ -199,6 +202,8 @@ async function maintain(now: Date): Promise<MaintenanceReport> {
     organizersPlaced: await placeOrganizers(now),
     launchCreditsGranted: await grantLaunchCredits(now),
     ...(await rollPlans(now)),
+    // D279: after plans rolled, so an ended plan gives nothing and a new one gives its month's.
+    planCreditsGranted: await grantPlanCredits(now),
     ...(await endFinishedEventAds(now)),
     // D206: ad view marks after two days; Interested / Not interested once past both windows.
     ...(await purgeAdMarks(

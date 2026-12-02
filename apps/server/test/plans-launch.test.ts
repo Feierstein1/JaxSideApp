@@ -282,7 +282,7 @@ describe('promo codes (D248 / D278)', () => {
   });
 
   // 🔒 The cap holds, codes end, plan codes aren't for organizers.
-  it('refuses past its cap, after it expires, when off, and plan codes for organizers', async () => {
+  it('refuses past its cap, after it expires, or when off; D279: plan codes work for organizers', async () => {
     await makeCode({ maxUses: 1 });
     await onPlan(owner, 'FREE');
     expect((await redeemPromo(owner, 'JAXLAUNCH')).kind).toBe('PLAN');
@@ -296,7 +296,7 @@ describe('promo codes (D248 / D278)', () => {
     await expect(redeemPromo(second, 'OFFCODE')).rejects.toMatchObject({ code: 'CODE_NOT_VALID' });
     const org = await account('fest2@x.test', 'ORGANIZER');
     await makeCode({ code: 'ORGCODE' });
-    await expect(redeemPromo(org, 'ORGCODE')).rejects.toMatchObject({ code: 'BUSINESS_ONLY' });
+    expect((await redeemPromo(org, 'ORGCODE')).kind).toBe('PLAN');
     await expect(
       db.promoCode.update({ where: { code: 'JAXLAUNCH' }, data: { uses: 2 } }),
     ).rejects.toThrow();

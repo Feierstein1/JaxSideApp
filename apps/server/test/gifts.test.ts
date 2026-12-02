@@ -6,7 +6,7 @@ import { createSession } from '@/server/auth/sessions';
 import { db } from '@/server/db';
 import { setMailer } from '@/server/mail/mailer';
 import { ensureTiers } from '@/server/plan-tiers';
-import { redeemPromo, rollPlans } from '@/server/plans/lifecycle';
+import { grantPlanCredits, placeOrganizers, redeemPromo, rollPlans } from '@/server/plans/lifecycle';
 import { adminHeaders } from './admin-helpers';
 import { relaxBurstLimits, resetDb } from './db-helpers';
 import { captureMailer } from './http-helpers';
@@ -76,14 +76,36 @@ describe('gifts from JaxSide (D278)', () => {
     expect(mail.sent.map((m) => m.to)).toEqual(['fest@x.test']);
   });
 
-  // 🔒 Organizers have fixed settings; gifts are for admins only.
-  it('refuses a plan for an organizer, and gifts from anyone but an admin', async () => {
+  // D279: organizers may be given Standard / Premium (their free settings stay ORGANIZER, not Free).
+  it('gives an organizer a plan the daily job leaves alone; never Free or ORGANIZER the wrong way', async () => {
     const r = await call(compPOST as H, 'POST', {
       headers: admin,
       params: { id: organizer },
       body: { planId: (await plan('STANDARD')).id },
     });
-    expect(r.body.error.code).toBe('ORGANIZER_NO_PLANS');
+    expect(r.status).toBe(201);
+    expect(await placeOrganizers()).toBe(0);
+    const on = await db.subscription.findFirstOrThrow({
+      where: { accountId: organizer, status: { in: ['ACTIVE', 'TRIALING'] } },
+      include: { plan: true },
+    });
+    expect(on.plan.code).toBe('STANDARD');
+    const free = await call(compPOST as H, 'POST', {
+      headers: admin,
+      params: { id: organizer },
+      body: { planId: (await plan('FREE')).id },
+    });
+    expect(free.body.error.code).toBe('ORGANIZER_NOT_FREE');
+    const org = await call(compPOST as H, 'POST', {
+      headers: admin,
+      params: { id: business },
+      body: { planId: (await plan('ORGANIZER')).id },
+    });
+    expect(org.body.error.code).toBe('ORGANIZERS_ONLY');
+  });
+
+  // 🔒 Gifts are for admins only.
+  it('refuses gifts from anyone but an admin', async () => {
     const u = await createTestUser('not_admin_g');
     const token = (await createSession(u.id, 'MOBILE')).token;
     const asUser = await call(boostsPOST as H, 'POST', {
@@ -136,3 +158,36 @@ describe('boost promo codes (D278)', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('monthly boost credits from plans (D279)', () => {
+  const onPlan = async (accountId: string, code: string, startsAt = new Date(Date.now() - DAY)) =>
+    db.subscription.create({
+      data: { accountId, planId: (await plan(code)).id, source: 'COMP', startsAt },
+    });
+  const credits = (accountId: string) =>
+    db.boostCredit.findMany({ where: { accountId, source: 'PLAN' }, orderBy: { kind: 'asc' } });
+
+  it('Standard gives 1 Standard, Premium 1 Premium, once a month, ending with the month', async () => {
+    await onPlan(business, 'STANDARD');
+    await onPlan(organizer, 'PREMIUM');
+    // Mid-month in Jacksonville (Dec 15, noon Eastern).
+    const now = new Date('2026-12-15T17:00:00Z');
+    expect(await grantPlanCredits(now)).toBe(2);
+    expect(await grantPlanCredits(now)).toBe(0); // once a month
+    expect((await credits(business)).map((c) => c.kind)).toEqual(['STANDARD']);
+    const [p] = await credits(organizer);
+    expect(p!.kind).toBe('PREMIUM');
+    // No carry-over: it ends at midnight Jan 1 in Jacksonville (05:00 UTC).
+    expect(p!.expiresAt.toISOString()).toBe('2027-01-01T05:00:00.000Z');
+    // Next month: new ones.
+    expect(await grantPlanCredits(new Date('2027-01-02T17:00:00Z'))).toBe(2);
+  });
+
+  it('Free and the organizer settings give none', async () => {
+    await onPlan(business, 'FREE');
+    await placeOrganizers();
+    expect(await grantPlanCredits()).toBe(0);
+    expect(await db.boostCredit.count()).toBe(0);
+  });
+});
+

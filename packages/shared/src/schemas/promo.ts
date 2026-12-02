@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { BOOST_DAYS, PLAN_CODES } from '../plans';
 
 /**
- * D248: promo codes (businesses only). A code gives a plan for some days, at most `maxUses`
+ * D248: promo codes (D279: businesses and organizers). A code gives a plan for some days, at most `maxUses`
  * times in all; one code per account, ever. Codes are stored upper-case.
  */
 export const PROMO_CODE_RE = /^[A-Z0-9-]{4,24}$/;

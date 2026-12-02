@@ -43,8 +43,8 @@ export const LAUNCH_CREDITS = { STANDARD: 4, PREMIUM: 1 } as const;
 export const CREDIT_MONTHS = 6;
 
 /**
- * D278: event organizers don't choose a plan: they're on ORGANIZER (no end, no trial). Ends any
- * other current plan they have. Never fails.
+ * D278: an organizer with no current plan goes on ORGANIZER (no end, no trial). D279: an
+ * organizer on Standard or Premium keeps it (this does nothing then). Never fails.
  */
 export async function placeOnOrganizerPlan(
   tx: Prisma.TransactionClient,
@@ -56,18 +56,7 @@ export async function placeOnOrganizerPlan(
   const current = await tx.subscription.findFirst({
     where: { accountId, status: { in: [...CURRENT] } },
   });
-  if (current?.planId === organizer.id) return;
-  if (current) {
-    await tx.subscription.update({
-      where: { id: current.id },
-      data: {
-        status: 'CANCELLED',
-        cancelledAt: now,
-        endsAt: now,
-        cancelReason: 'D278: organizers use the organizer settings',
-      },
-    });
-  }
+  if (current) return;
   await tx.subscription.create({
     data: { accountId, planId: organizer.id, source: 'FREE_PLAN', startsAt: now },
   });
@@ -250,7 +239,7 @@ export async function endFinishedEventAds(now = new Date()) {
  * D248: a business uses a promo code (the website calls the same rule). One code per account,
  * ever; the code's use count can't pass its cap (checked atomically). If the account is on the
  * same plan for free (trial or promo), the days are added to it; otherwise its current free plan
- * ends and the promo plan starts now. Never for an account on a paid plan, or an organizer.
+ * ends and the promo plan starts now. Never for an account on a paid plan (D279: organizers too).
  */
 export async function redeemPromo(accountId: string, rawCode: string, now = new Date()) {
   const code = rawCode.trim().toUpperCase();
@@ -266,11 +255,8 @@ export async function redeemPromo(accountId: string, rawCode: string, now = new 
       where: { code },
       select: { id: true, kind: true },
     });
-    // D278: a PLAN code is for businesses (organizers have no plan to choose); a BOOST code is
-    // for anyone with event ads.
-    if (promoRow?.kind === 'PLAN' && account.kind === 'ORGANIZER') {
-      throw new ApiError(403, 'BUSINESS_ONLY', 'Plan codes are for business accounts.');
-    }
+    // D279: PLAN and BOOST codes work for businesses and organizers alike (an organizer's code
+    // plan replaces ORGANIZER for its days, then they're back on ORGANIZER).
     if (
       promoRow &&
       (await tx.promoRedemption.count({ where: { accountId, codeId: promoRow.id } }))
@@ -360,8 +346,8 @@ export async function redeemPromo(accountId: string, rawCode: string, now = new 
 }
 
 /**
- * D278: organizer accounts are kept on ORGANIZER (the website should place them at registration;
- * this daily step catches any it missed, e.g. an older organizer on a trial).
+ * D278: organizer accounts with no plan go on ORGANIZER (the website should place them at
+ * registration; this daily step catches any it missed). D279: one on Standard / Premium is left.
  */
 export async function placeOrganizers(now = new Date()) {
   const organizer = await db.plan.findFirst({ where: { code: 'ORGANIZER' }, select: { id: true } });
@@ -371,7 +357,7 @@ export async function placeOrganizers(now = new Date()) {
       kind: 'ORGANIZER',
       createdById: null,
       revokedAt: null,
-      subscriptions: { none: { planId: organizer.id, status: { in: [...CURRENT] } } },
+      subscriptions: { none: { status: { in: [...CURRENT] } } },
     },
     select: { id: true },
     take: 500,
@@ -417,6 +403,63 @@ export async function grantLaunchCredits(now = new Date()) {
       return true;
     });
     if (done) granted++;
+  }
+  return granted;
+}
+
+/**
+ * D279: each Jacksonville calendar month, an account on a plan with `boosts.monthlyStandard` /
+ * `boosts.monthlyPremium` gets that many credits (source PLAN), expiring at the month's end (no
+ * carry-over). Any current plan counts: paid, trial, code or gift. Daily and safe to rerun: an
+ * account gets each month's credits once (a plan changed mid-month tops up to the new numbers).
+ */
+export async function grantPlanCredits(now = new Date()) {
+  const [month] = await db.$queryRaw<{ start: Date; end: Date }[]>`
+    WITH m AS (SELECT date_trunc('month', ${now}::timestamptz AT TIME ZONE 'America/New_York') AS local)
+    SELECT m.local AT TIME ZONE 'America/New_York' AS start,
+           (m.local + interval '1 month') AT TIME ZONE 'America/New_York' AS "end" FROM m`;
+  const subs = await db.subscription.findMany({
+    where: {
+      ...currentWhere(now),
+      plan: {
+        entitlements: {
+          some: { key: { in: ['boosts.monthlyStandard', 'boosts.monthlyPremium'] } },
+        },
+      },
+      account: { revokedAt: null, createdById: null },
+    },
+    select: { accountId: true, plan: { select: { entitlements: true } } },
+  });
+  let granted = 0;
+  for (const s of subs) {
+    const e = planEntitlements(s.plan.entitlements);
+    const want = {
+      STANDARD: e['boosts.monthlyStandard'] ?? 0,
+      PREMIUM: e['boosts.monthlyPremium'] ?? 0,
+    };
+    if (!want.STANDARD && !want.PREMIUM) continue;
+    granted += await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('plan-credits:' || ${s.accountId}))`;
+      let n = 0;
+      for (const kind of ['STANDARD', 'PREMIUM'] as const) {
+        const have = await tx.boostCredit.count({
+          where: { accountId: s.accountId, kind, source: 'PLAN', givenAt: { gte: month!.start } },
+        });
+        const add = want[kind] - have;
+        if (add <= 0) continue;
+        await tx.boostCredit.createMany({
+          data: Array.from({ length: add }, () => ({
+            accountId: s.accountId,
+            kind,
+            source: 'PLAN' as const,
+            givenAt: now,
+            expiresAt: month!.end,
+          })),
+        });
+        n += add;
+      }
+      return n;
+    });
   }
   return granted;
 }

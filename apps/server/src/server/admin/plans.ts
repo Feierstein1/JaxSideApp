@@ -118,13 +118,13 @@ export async function compPlan(
   const account = await ownerAccount(accountId);
   const plan = await db.plan.findUnique({ where: { id: input.planId } });
   if (!plan) throw new ApiError(404, 'NOT_FOUND', 'Plan not found');
-  // D278: organizers have fixed settings (give them boosts instead).
-  if (account.kind === 'ORGANIZER' && plan.code !== 'ORGANIZER') {
-    throw new ApiError(
-      409,
-      'ORGANIZER_NO_PLANS',
-      'Event organizers don’t have plans; give them boosts instead.',
-    );
+  // D279: organizers may be given Standard or Premium; their free settings are ORGANIZER, not
+  // Free (and ORGANIZER is for organizers only).
+  if (account.kind === 'ORGANIZER' && plan.code === 'FREE') {
+    throw new ApiError(409, 'ORGANIZER_NOT_FREE', 'An organizer’s free settings are the Organizer plan.');
+  }
+  if (account.kind !== 'ORGANIZER' && plan.code === 'ORGANIZER') {
+    throw new ApiError(409, 'ORGANIZERS_ONLY', 'The Organizer plan is for event organizers.');
   }
   const startsAt = input.startsAt ? new Date(input.startsAt) : now;
   const endsAt = input.endsAt ? new Date(input.endsAt) : null;

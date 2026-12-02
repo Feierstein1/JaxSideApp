@@ -83,7 +83,9 @@ describe('the starter tiers (D202)', () => {
       'insights.nearbyZips': 0,
       'events.limit': null,
       'events.stored': 10,
-      'boosts.perMonth': 0, // no business boosts for sale
+      'boosts.perMonth': 0, // unused since D278
+      'boosts.monthlyStandard': 0, // D279
+      'boosts.monthlyPremium': 1,
       'storage.maxMB': 2048, // D263 (hub)
     });
     expect(planEntitlements(plans[2]!.entitlements)).toMatchObject({
@@ -153,6 +155,8 @@ describe('what a business can use (D202)', () => {
       'events.limit': null,
       'events.stored': 5, // D278
       'boosts.perMonth': 0,
+      'boosts.monthlyStandard': 0, // D279
+      'boosts.monthlyPremium': 0,
       'storage.maxMB': 250, // D263 (hub)
     });
     const later = new Date(Date.now() + (FREE_TIER_DAYS + 1) * DAY);

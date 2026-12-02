@@ -34,6 +34,8 @@ export const STARTER_TIERS: {
       'events.limit': null, // unused since D278 (events.stored)
       'events.stored': 5,
       'boosts.perMonth': 0,
+      'boosts.monthlyStandard': 0, // D279
+      'boosts.monthlyPremium': 0,
       'storage.maxMB': 250, // D263 (hub)
     },
   },
@@ -56,6 +58,8 @@ export const STARTER_TIERS: {
       'events.limit': null,
       'events.stored': 10,
       'boosts.perMonth': 0,
+      'boosts.monthlyStandard': 1, // D279
+      'boosts.monthlyPremium': 0,
       'storage.maxMB': 1024,
     },
   },
@@ -78,6 +82,8 @@ export const STARTER_TIERS: {
       'events.limit': null,
       'events.stored': 10,
       'boosts.perMonth': 0,
+      'boosts.monthlyStandard': 0, // D279
+      'boosts.monthlyPremium': 1,
       'storage.maxMB': 2048,
     },
   },
@@ -101,6 +107,8 @@ export const STARTER_TIERS: {
       'events.limit': null,
       'events.stored': 10,
       'boosts.perMonth': 0,
+      'boosts.monthlyStandard': 0, // D279
+      'boosts.monthlyPremium': 0,
       'storage.maxMB': 250,
     },
   },

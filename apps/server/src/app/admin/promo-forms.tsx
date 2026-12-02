@@ -45,7 +45,7 @@ const grid: CSSProperties = {
 
 export function PromoCodeForm() {
   const [code, setCode] = useState('');
-  // D278: a code gives a plan (businesses) or boost credits (anyone).
+  // D278 / D279: a code gives a plan or boost credits (businesses and organizers alike).
   const [kind, setKind] = useState<'PLAN' | 'BOOST'>('PLAN');
   const [plan, setPlan] = useState('STANDARD');
   const [boostKind, setBoostKind] = useState('STANDARD');
@@ -93,8 +93,8 @@ export function PromoCodeForm() {
             value={kind}
             onChange={(e) => setKind(e.target.value as 'PLAN' | 'BOOST')}
           >
-            <option value="PLAN">A plan (businesses)</option>
-            <option value="BOOST">Boosts (anyone)</option>
+            <option value="PLAN">A plan</option>
+            <option value="BOOST">Boosts</option>
           </select>
         </label>
         {kind === 'PLAN' ? (

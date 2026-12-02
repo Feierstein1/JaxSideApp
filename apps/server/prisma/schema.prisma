@@ -2939,7 +2939,7 @@ model OrganizerNameRequest {
 }
 
 /**
- * D248: a promo code (businesses only): `days` of `plan`, used at most `maxUses` times in all
+ * D248: a promo code (D279: businesses and organizers): `days` of `plan`, used at most `maxUses` times in all
  * (`uses` counts them; CHECK), until `expiresAt`. Stored upper-case.
  */
 model PromoCode {
@@ -3017,6 +3017,7 @@ enum BoostCreditSource {
   LAUNCH // the first 20 organizers: 4 Standard + 1 Premium
   GIFT // JaxSide gave it (admin portal)
   PROMO // a promo code
+  PLAN // D279: a Standard / Premium plan's monthly boost (expires at the month's end)
 }
 
 /**

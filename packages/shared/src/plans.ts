@@ -8,7 +8,10 @@ import { z } from 'zod';
  */
 
 /** Fixed tier codes the code relies on (display names can change). */
-/** D278: ORGANIZER holds event organizers' fixed settings (no price, no end, no trial). */
+/**
+ * D278: ORGANIZER holds event organizers' free settings (no price, no end, no trial). D279:
+ * organizers may also be on STANDARD or PREMIUM (the same plans as businesses).
+ */
 export const PLAN_CODES = ['FREE', 'STANDARD', 'PREMIUM', 'ORGANIZER'] as const;
 export type PlanCode = (typeof PLAN_CODES)[number];
 
@@ -69,8 +72,14 @@ export const PLAN_ENTITLEMENTS = {
    * count). Free 5, Standard 10, Premium 10; organizers 10. Replaces `events.limit` (unused now).
    */
   'events.stored': z.number().int().min(0).max(1000),
-  /** D248: boosts the account may start per calendar month (Free 0, Standard 1, Premium 2). */
+  /** D248: boosts the account may start per calendar month. D278: 0 everywhere (unused now). */
   'boosts.perMonth': z.number().int().min(0).max(31),
+  /**
+   * D279: boost credits a plan gives each Jacksonville calendar month (`BoostCredit` source
+   * PLAN, expiring at the month's end: no carry-over). Standard 1 Standard, Premium 1 Premium.
+   */
+  'boosts.monthlyStandard': z.number().int().min(0).max(10),
+  'boosts.monthlyPremium': z.number().int().min(0).max(10),
   /**
    * D263 (hub): stored pictures a business may keep, in MB: its events' pictures plus its own
    * AdMedia (ACTIVE). Free 250, Standard 1024, Premium 2048. The website refuses uploads past it.
@@ -99,6 +108,8 @@ export const NO_PLAN_ENTITLEMENTS: Required<PlanEntitlements> = {
   'events.stored': 0,
   'ads.goLivesPerMonth': 0,
   'boosts.perMonth': 0,
+  'boosts.monthlyStandard': 0,
+  'boosts.monthlyPremium': 0,
   'storage.maxMB': 0,
 };
 
