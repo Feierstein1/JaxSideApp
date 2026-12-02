@@ -3,6 +3,7 @@ import { POST as interestPOST } from '@/app/api/v1/ads/[id]/interest/route';
 import { POST as adsPOST } from '@/app/api/v1/ads/route';
 import { POST as tapPOST } from '@/app/api/v1/ads/[id]/tap/route';
 import { POST as viewsPOST } from '@/app/api/v1/ads/views/route';
+import { POST as poolPOST } from '@/app/api/v1/ads/pool/route';
 import { POST as guestsPOST } from '@/app/api/v1/guests/route';
 import { POST as installPOST } from '@/app/api/v1/installations/route';
 import { pickAdsFor, resetAdCache, statsDay, weightedPick, zipAt } from '@/server/ads/serve';
@@ -589,5 +590,48 @@ describe("a business's own place page shows all of its ads (D265)", () => {
     const bare = await ask(user.token, { context: { kind: 'place', id: bar }, count: 1, extra: 3 });
     expect(bare.body.showcase).toBe(false);
     expect(bare.body.ads.length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the phone's ad pool (D278 stage 3)", () => {
+  const pool = (token: string, context: object = { kind: 'feed' }) =>
+    call(poolPOST as H, 'POST', { token, body: { reading: reading(), context } });
+
+  it('boosted and paid first, free last; one key per business; nothing counted as served', async () => {
+    await db.subscription.updateMany({
+      where: { accountId: owner.id },
+      data: { planId: (await db.plan.findUniqueOrThrow({ where: { code: 'FREE' } })).id },
+    });
+    await ad(owner.id, cafe, { headline: 'Free one', approvedAt: new Date(Date.now() - 120_000) });
+    await ad(other.id, bar, { headline: 'Paid A', approvedAt: new Date(Date.now() - 60_000) });
+    await ad(other.id, bar, { headline: 'Paid B' });
+    const r = await pool(user.token);
+    expect(r.status).toBe(200);
+    const ads = r.body.ads as { headline: string; paid: boolean; group: string }[];
+    expect(ads.map((a) => a.headline).sort()).toEqual(['Free one', 'Paid A', 'Paid B']);
+    expect(ads[2]).toMatchObject({ headline: 'Free one', paid: false });
+    expect(ads.slice(0, 2).every((a) => a.paid)).toBe(true);
+    expect(ads[0]!.group).toBe(ads[1]!.group);
+    expect(ads[2]!.group).not.toBe(ads[0]!.group);
+    expect(r.body.ttlSeconds).toBeGreaterThan(0);
+    expect(r.body.layout.every).toBeGreaterThan(0);
+    expect(await db.adServeStats.count()).toBe(0);
+    // Guests get one too (no 21+ ads, as everywhere).
+    expect((await pool(await guestToken())).body.ads).toHaveLength(3);
+  });
+
+  // 🔒 Place pages keep POST /ads (their own rules); the pool is only for the feed and topics.
+  it('refuses a place context and a reading outside Jacksonville', async () => {
+    await ad(other.id, bar, { headline: 'Paid A' });
+    expect((await pool(user.token, { kind: 'place', id: bar })).status).toBe(400);
+    const far = await call(poolPOST as H, 'POST', {
+      token: user.token,
+      body: {
+        reading: reading({ latitude: 40.7128, longitude: -74.006 }),
+        context: { kind: 'feed' },
+      },
+    });
+    expect(far.status).toBeGreaterThanOrEqual(400);
+    expect(far.body.ads).toBeUndefined();
   });
 });

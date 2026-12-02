@@ -10,6 +10,7 @@ import {
 } from '@jax/shared';
 import { AdCard } from '@/ads/AdCard';
 import { adSeen, fetchAds } from '@/ads/api';
+import { adsFromPool, loadPool } from '@/ads/pool';
 import { ApiRequestError } from '@/api/client';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text } from '@/text';
@@ -71,8 +72,10 @@ export function PostList({
   const req = useRef(0);
   /** D206: post count → the ad that follows that post. */
   const [ads, setAds] = useState<Record<number, Ad>>({});
-  /** D240: the ads already placed, by position (the server needs them for variety). */
-  const placed = useRef<Record<number, string>>({});
+  /** D240: the ads already placed, by position (for variety: the server's or the pool's). */
+  const placed = useRef<Record<number, Ad>>({});
+  /** D278: placements already counted as seen (scrolling back to one doesn't count again). */
+  const counted = useRef(new Set<string>());
   /** D265: a business's remaining ads at the end of its own place page (all of them are shown). */
   const [tail, setTail] = useState<Ad[]>([]);
   const adContextKey = adContext ? JSON.stringify(adContext) : null;
@@ -92,18 +95,25 @@ export function PostList({
       if (from === 0) placed.current = {};
       const inList = Object.entries(placed.current)
         .sort(([a], [b]) => Number(a) - Number(b))
-        .map(([, id]) => id);
+        .map(([, ad]) => ad);
       try {
-        const { ads: got, showcase } = await fetchAds(
-          context,
-          Math.min(slots.length, 10),
-          inList,
-          wantTail ? 5 : 0,
-        );
+        // D278: the feed and topics rotate the phone's pool; place pages ask the server each time.
+        let got: Ad[];
+        let showcase = false;
+        if (context.kind === 'place') {
+          ({ ads: got, showcase } = await fetchAds(
+            context,
+            Math.min(slots.length, 10),
+            inList.map((a) => a.id),
+            wantTail ? 5 : 0,
+          ));
+        } else {
+          got = await adsFromPool(context, slots.length, inList);
+        }
         if (forRequest !== req.current || !got.length) return;
         if (showcase && got.length > slots.length) setTail(got.slice(slots.length));
         slots.forEach((after, i) => {
-          if (got[i]) placed.current[after] = got[i].id;
+          if (got[i]) placed.current[after] = got[i];
         });
         setAds((prev) => {
           const next = { ...prev };
@@ -125,6 +135,11 @@ export function PostList({
       setState(mode);
       setError(undefined);
       setReviewSignIn(false);
+      // D278: the feed's and topics' ad pool loads alongside the first page (new on pull to refresh).
+      if (!after && adContextKey) {
+        const c = JSON.parse(adContextKey) as AdContext;
+        if (c.kind !== 'place') void loadPool(c, mode === 'refreshing').catch(() => undefined);
+      }
       try {
         const page = await load(after);
         if (id !== req.current) return;
@@ -141,6 +156,7 @@ export function PostList({
           setAds({});
           setTail([]);
           placed.current = {};
+          counted.current = new Set();
         }
         setCursor(page.nextCursor);
         void placeAds(from, to, id, page.nextCursor === null);
@@ -158,7 +174,7 @@ export function PostList({
         if (id === req.current) setState('idle');
       }
     },
-    [load, placeAds],
+    [load, placeAds, adContextKey],
   );
 
   const rows = useMemo<Row[]>(() => {
@@ -178,7 +194,13 @@ export function PostList({
     {
       viewabilityConfig: AD_VIEWABILITY,
       onViewableItemsChanged: ({ viewableItems }: { viewableItems: { item: Row }[] }) => {
-        for (const v of viewableItems) if (v.item.kind === 'ad') adSeen(v.item.ad.id);
+        for (const v of viewableItems) {
+          if (v.item.kind !== 'ad') continue;
+          const key = `${v.item.after}:${v.item.ad.id}`;
+          if (counted.current.has(key)) continue;
+          counted.current.add(key);
+          adSeen(v.item.ad.id);
+        }
       },
     },
     {

@@ -9,6 +9,7 @@ import {
   type AdCard,
   type AdContext,
 } from '@jax/shared';
+import { createHash } from 'node:crypto';
 import { Prisma } from '@/generated/prisma/client';
 import { getConfig } from '../config';
 import { db } from '../db';
@@ -318,6 +319,12 @@ export async function pickAdsFor(
   inList: string[] = [],
   /** D265: extra ads for the end of a business's own place page (see `showcase`). */
   extra = 0,
+  /**
+   * D278 (stage 3): the phone's pool: every ad that reaches this reader (up to `count`), paid
+   * and boosted first, without the per-list variety rules or the cooldown (the phone rotates
+   * them itself), and not counted as served (the phone reports what it shows).
+   */
+  pool = false,
 ): Promise<AdCard[]> {
   if (context.kind === 'topic') {
     const t = await db.cityTopic.findUnique({
@@ -444,6 +451,15 @@ export async function pickAdsFor(
   // D260: the first ad of a list (nothing placed yet) is a paid or boosted one when any
   // reaches this reader: a fresh one if there is, else one seen recently.
   const isPaid = (ad: LiveAd) => ad.tierWeight >= 2 || ad.promoted;
+  if (pool) {
+    // D278: boosted, then paid tiers (Premium before Standard), then free; quieter ads first
+    // within each (least served in this area first), so newer ads get their turn.
+    const order = (ad: LiveAd) => (ad.promoted ? 0 : isPaid(ad) ? 3 - Math.min(ad.tierWeight, 3) + 1 : 9);
+    const all = [...eligible, ...recent].sort(
+      (a, b) => order(a) - order(b) || (servedBy.get(a.id) ?? 0) - (servedBy.get(b.id) ?? 0),
+    );
+    return handOut(reader, all.slice(0, count), now, zipKey, true);
+  }
   const first: LiveAd[] = [];
   if (!inList.length) {
     const paidFresh = eligible.filter(isPaid);
@@ -480,15 +496,21 @@ export async function pickAdsFor(
 /**
  * Counts what is handed out (D260) and shapes the ads for the phone.
  */
+/** D278: a business's ads share this key in a pool (a hash, so its account id isn't shown). */
+const groupKey = (accountId: string) =>
+  createHash('sha256').update(`ad-group:${accountId}`).digest('base64url').slice(0, 10);
+
 async function handOut(
   reader: AdReader,
   picked: LiveAd[],
   now: Date,
   zipKey: string,
+  /** D278: a pool for the phone isn't "served" yet (the phone reports what it shows). */
+  pooled = false,
 ): Promise<AdCard[]> {
   const day = new Date(`${localDayHour(now).day}T00:00:00Z`);
   // D260: by day and the reader's ZIP (counts only).
-  if (picked.length) {
+  if (picked.length && !pooled) {
     await db.$executeRaw`
       INSERT INTO "AdServeStats" ("adId", day, zip, serves)
       VALUES ${Prisma.join(picked.map((a) => Prisma.sql`(${a.id}::uuid, ${day}::date, ${zipKey}, 1)`))}
@@ -537,6 +559,9 @@ async function handOut(
   });
   return picked.map((ad) => ({
     id: ad.id,
+    // D278: the phone shows paid and boosted ads before free ones.
+    paid: ad.tierWeight >= 2 || ad.promoted,
+    ...(pooled ? { group: groupKey(ad.accountId) } : {}),
     headline: ad.headline,
     body: ad.body,
     imageUrl: ad.mediaId ? signedAdImageUrl(ad.mediaId, now) : null,

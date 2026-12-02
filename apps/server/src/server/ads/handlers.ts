@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import {
+  AD_POOL_SIZE,
   adInterestSchema,
+  adPoolRequestSchema,
   adSlotsRequestSchema,
   adViewsSchema,
   emptyBodySchema,
@@ -82,6 +84,46 @@ export async function adsForScreen(req: Request) {
   return NextResponse.json({ ads, layout: { first, every, cooldownHours }, showcase });
 }
 
+/** D278: a pool lasts 10 minutes (new ads and boosts reach phones within that). */
+const POOL_TTL = 600;
+
+/** D278 (stage 3): the ads the phone rotates on the area feed or a topic (guests too). */
+export async function adPool(req: Request) {
+  const actor = await requireActor(req);
+  const input = await parseBody(req, adPoolRequestSchema);
+  await limit(actorKey(actor), 'ads');
+  const who = locationActor(actor);
+  const ctx = input.context;
+  let at;
+  if (ctx.kind === 'topic') {
+    const anchor = await topicAnchor(ctx.id);
+    at = await assertLocationEligible(
+      who,
+      input.reading,
+      'general.read',
+      anchor.local ? { kind: 'topic', point: anchor.local } : undefined,
+    );
+  } else {
+    at = await assertLocationEligible(who, input.reading, 'general.read');
+  }
+  const [ads, first, every, cooldownHours] = await Promise.all([
+    pickAdsFor(
+      { userId: actor.kind === 'user' ? actor.user.id : null, point: at },
+      ctx,
+      AD_POOL_SIZE,
+      [],
+      undefined,
+      undefined,
+      [],
+      0,
+      true,
+    ),
+    getConfig('ads.firstSlot'),
+    getConfig(actor.kind === 'user' ? 'ads.every' : 'ads.everyGuest'),
+    getConfig('ads.cooldownHours'),
+  ]);
+  return NextResponse.json({ ads, layout: { first, every, cooldownHours }, ttlSeconds: POOL_TTL });
+}
 /** POST /ads/views: a batch of ads the phone showed (half on screen for a second). */
 export async function adViews(req: Request) {
   const actor = await requireActor(req);

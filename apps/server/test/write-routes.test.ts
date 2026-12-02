@@ -26,6 +26,7 @@ import * as commentVote from '@/app/api/v1/comments/[id]/vote/route';
 import * as feed from '@/app/api/v1/feed/route';
 import * as ads from '@/app/api/v1/ads/route';
 import * as adViews from '@/app/api/v1/ads/views/route';
+import * as adPool from '@/app/api/v1/ads/pool/route';
 import * as adInterest from '@/app/api/v1/ads/[id]/interest/route';
 import * as adTap from '@/app/api/v1/ads/[id]/tap/route';
 import * as eventTap from '@/app/api/v1/events/[id]/tap/route';
@@ -822,6 +823,16 @@ const ROWS: Row[] = [
     id: null,
     location: true,
     body: (at) => ({ reading: r(at), context: { kind: 'feed' }, count: 2 }),
+  },
+  {
+    // D278: the phone's ad pool for the feed or a topic; the same location rule.
+    route: 'ads/pool',
+    method: 'POST',
+    handler: h(adPool, 'POST'),
+    auth: true,
+    id: null,
+    location: true,
+    body: (at) => ({ reading: r(at), context: { kind: 'feed' } }),
   },
   {
     route: 'ads/views',

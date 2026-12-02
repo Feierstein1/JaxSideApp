@@ -46,6 +46,28 @@ export const adSlotsRequestSchema = z.strictObject({
   inList: z.array(z.uuid()).max(AD_IN_LIST_MAX).default([]),
 });
 
+/**
+ * D278 (stage 3): the phone's ad pool for the area feed or a topic, loaded when the screen
+ * opens and kept for `AdPoolResponse.ttlSeconds`; the phone rotates it (paid first) and reports
+ * what it showed with `POST /ads/views`. Place pages still use `POST /ads`.
+ */
+export const AD_POOL_SIZE = 40;
+export const adPoolRequestSchema = z.strictObject({
+  reading: locationReadingSchema,
+  context: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('feed') }),
+    z.strictObject({ kind: z.literal('topic'), id: z.uuid() }),
+  ]),
+});
+
+export interface AdPoolResponse {
+  /** Boosted, then paid, then free; quieter ads first within each. */
+  ads: AdCard[];
+  layout: AdLayout;
+  /** How long the phone may keep this pool before asking again. */
+  ttlSeconds: number;
+}
+
 /** One batch of views: an ad counts as seen when half of it was on screen for a second. */
 export const AD_VIEWS_MAX = 50;
 export const adViewsSchema = z.strictObject({
@@ -60,6 +82,13 @@ export const adInterestSchema = z.strictObject({
 /** An ad as the phone shows it. Never says who at the business made it. */
 export interface AdCard {
   id: string;
+  /** D278: a paid plan's or a boosted ad: the phone shows these before free ones. */
+  paid?: boolean;
+  /**
+   * D278: the same short key for every ad of one business (not its id), so the phone keeps a
+   * business at most twice in a list and never twice in a row. Pool answers only.
+   */
+  group?: string;
   headline: string;
   body: string | null;
   /** A signed link (relative) to the ad's image or GIF, if it has one. */
