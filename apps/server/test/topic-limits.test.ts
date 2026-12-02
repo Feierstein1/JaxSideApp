@@ -139,3 +139,21 @@ describe('spam and scam topics are held for review (D142)', () => {
     expect((await create(me.token, 'city', 'Best gift for a dad who fishes?')).status).toBe(201);
   });
 });
+
+// D280: a topic is a title plus the creator's own post (up to 2000 characters).
+describe('the creator’s post under a topic’s title (D280)', () => {
+  it('keeps a long post whole, and refuses one over 2000 characters', async () => {
+    const long = 'I walk past the same corner most mornings and here is what I have seen. '.repeat(
+      20,
+    ); // ~1,500 characters
+    const ok = await create(me.token, 'city', 'Why so aggressive?', long.trim());
+    expect(ok.status).toBe(201);
+    const row = await db.cityTopic.findFirstOrThrow({ where: { createdById: me.id } });
+    expect(row.description).toBe(long.trim());
+    expect(row.description!.length).toBeGreaterThan(500);
+
+    const other = await person('tl_other');
+    const tooLong = await create(other.token, 'city', 'Another topic here', 'x'.repeat(2001));
+    expect(tooLong.status).toBe(400);
+  });
+});

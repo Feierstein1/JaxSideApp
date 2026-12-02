@@ -17,7 +17,8 @@ export const TOPIC_CATEGORIES = POLL_TOPICS;
 export type TopicCategory = PollTopic;
 const categoryKeys = Object.keys(TOPIC_CATEGORIES) as [TopicCategory, ...TopicCategory[]];
 const category = z.enum(categoryKeys);
-export const TOPIC_DESCRIPTION_MAX = 500;
+/** D280: the creator's own post under a topic's title (the same length as a post). */
+export const TOPIC_DESCRIPTION_MAX = 2000;
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 

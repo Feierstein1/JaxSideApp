@@ -1701,7 +1701,8 @@ model CityTopic {
   title          String                                 @db.VarChar(80)
   /// D131: a key from TOPIC_CATEGORIES in @jax/shared (the same list as poll topics).
   category       String                                 @default("other") @db.VarChar(30)
-  description    String?                                @db.VarChar(500)
+  /// D280: the creator's own post under the title (up to 2000 characters, like a post).
+  description    String?                                @db.VarChar(2000)
   /// D133: CITY (all of Duval) or LOCAL (within topics.localRadiusMiles of `location`).
   scope          TopicScope                             @default(CITY)
   /// D133: a local topic's spot (coarsened like posts, D7); null for city topics.

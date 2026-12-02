@@ -118,14 +118,29 @@ export default function NewTopicScreen() {
           />
         ))}
       </View>
+      {/* D280: like a Reddit post: the title says what it is, this is the creator's own post. */}
       <Field
-        label="What it’s about (optional)"
+        label="Your post (optional)"
         value={description}
         onChangeText={setDescription}
         maxLength={TOPIC_DESCRIPTION_MAX}
         multiline
+        placeholder={
+          scope === 'local'
+            ? 'Add the details: what you’ve seen or your own experience'
+            : 'Add the details: your own story, experience or thoughts'
+        }
+        style={{ minHeight: 140, textAlignVertical: 'top' }}
         error={errors.description}
       />
+      <Text
+        style={[
+          TYPE.caption,
+          { color: DARK.textMuted, textAlign: 'right', marginTop: -SPACE.sm, marginBottom: SPACE.md },
+        ]}
+      >
+        {description.length}/{TOPIC_DESCRIPTION_MAX}
+      </Text>
       {/* D134: off by default; the only thing you can change after posting. */}
       <Pressable
         accessibilityRole="switch"
@@ -143,7 +158,7 @@ export default function NewTopicScreen() {
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontWeight: '700' }}>Show my username as the creator</Text>
           <Text style={[TYPE.caption, { color: DARK.textMuted }]}>
-            You can turn this off later. The title and description can’t be changed after posting;
+            You can turn this off later. The title and your post can’t be changed after posting;
             you can delete the topic.
           </Text>
         </View>

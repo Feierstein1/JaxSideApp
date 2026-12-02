@@ -148,8 +148,20 @@ export default function TopicScreen() {
         {topic?.creator ? (
           <Text style={[TYPE.caption, { color: DARK.textMuted }]}>by @{topic.creator}</Text>
         ) : null}
+        {/* D280: the creator's own post under the title, like a Reddit post. */}
         {topic?.description ? (
-          <Text style={[TYPE.callout, { color: DARK.textMuted }]}>{topic.description}</Text>
+          <View
+            style={{
+              marginTop: 4,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: DARK.card,
+              borderLeftWidth: 3,
+              borderLeftColor: DARK.accent,
+            }}
+          >
+            <Text style={TYPE.body}>{topic.description}</Text>
+          </View>
         ) : null}
         {topic ? (
           <Text style={[TYPE.caption, { color: DARK.textMuted }]}>
