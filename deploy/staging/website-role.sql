@@ -63,7 +63,9 @@ GRANT INSERT, UPDATE, DELETE ON
   "ContactMessage", "Event", "EventChatMessage", "EventImage", "EventOrganizer", "EventSession",
   "Notification", "Photo", "Report", "Subscription", "RateLimitCounter",
   -- D248: promo codes (one use per business), boosts; D242: change requests.
-  "PromoRedemption", "Boost", "PlaceChangeRequest", "OrganizerNameRequest"
+  "PromoRedemption", "Boost", "PlaceChangeRequest", "OrganizerNameRequest",
+  -- D278: promo codes give credits; using one marks it spent.
+  "BoostCredit"
 TO jaxside_web;
 -- Places: the website edits a place's business details, never adds or removes places.
 GRANT UPDATE ON "BusinessPlace" TO jaxside_web;

@@ -1,11 +1,12 @@
 import { notFound } from 'next/navigation';
 import { getBusiness } from '@/server/admin/businesses';
-import { listPlans } from '@/server/admin/plans';
+import { boostCreditSummary, listPlans } from '@/server/admin/plans';
 import { ApiError } from '@/server/http';
 import { ui } from '../../../admin-ui';
 import {
   BusinessActions,
   BusinessStrikeForm,
+  BoostGiftForm,
   CompPlanForm,
   MoveOwnerForm,
 } from '../../../business-forms';
@@ -68,6 +69,7 @@ export default async function BusinessPage({
   // D210: strikes (spage) and reports (rpage) are paged on their own.
   const base = `/admin/businesses/${b.id}`;
   const pageParams = { spage: sp.spage, rpage: sp.rpage };
+  const credits = await boostCreditSummary(id);
   return (
     <>
       <p>
@@ -292,6 +294,16 @@ export default async function BusinessPage({
             plans={(await listPlans()).filter((p) => p.active)}
             hasPlan={b.subscriptions.some((s) => s.status === 'ACTIVE')}
           />
+        </div>
+      ) : null}
+      {b.kind === 'owner' && b.status !== 'REVOKED' ? (
+        <div style={{ ...ui.card, marginTop: 12 }}>
+          {/* D278: boost credits (organizers and businesses), with a notice and an email. */}
+          <h3 style={{ marginTop: 0 }}>Give boosts</h3>
+          <p style={ui.muted}>
+            Unused now: {credits.standard} Standard, {credits.premium} Premium.
+          </p>
+          <BoostGiftForm accountId={b.id} />
         </div>
       ) : null}
 

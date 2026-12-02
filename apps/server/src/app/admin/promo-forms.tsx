@@ -45,7 +45,11 @@ const grid: CSSProperties = {
 
 export function PromoCodeForm() {
   const [code, setCode] = useState('');
+  // D278: a code gives a plan (businesses) or boost credits (anyone).
+  const [kind, setKind] = useState<'PLAN' | 'BOOST'>('PLAN');
   const [plan, setPlan] = useState('STANDARD');
+  const [boostKind, setBoostKind] = useState('STANDARD');
+  const [boostCount, setBoostCount] = useState(1);
   const [days, setDays] = useState(90); // Kenny's launch code: 3 months of Standard
   const [maxUses, setMaxUses] = useState(50);
   const [expires, setExpires] = useState('');
@@ -57,7 +61,8 @@ export function PromoCodeForm() {
         method: 'POST',
         body: {
           code,
-          plan,
+          kind,
+          ...(kind === 'PLAN' ? { plan } : { boostKind, boostCount }),
           days,
           maxUses,
           // The end of that day in Jacksonville (Eastern time).
@@ -82,14 +87,52 @@ export function PromoCodeForm() {
           />
         </label>
         <label style={ui.label}>
-          Plan
-          <select style={ui.input} value={plan} onChange={(e) => setPlan(e.target.value)}>
-            <option value="STANDARD">Standard</option>
-            <option value="PREMIUM">Premium</option>
+          Gives
+          <select
+            style={ui.input}
+            value={kind}
+            onChange={(e) => setKind(e.target.value as 'PLAN' | 'BOOST')}
+          >
+            <option value="PLAN">A plan (businesses)</option>
+            <option value="BOOST">Boosts (anyone)</option>
           </select>
         </label>
+        {kind === 'PLAN' ? (
+          <label style={ui.label}>
+            Plan
+            <select style={ui.input} value={plan} onChange={(e) => setPlan(e.target.value)}>
+              <option value="STANDARD">Standard</option>
+              <option value="PREMIUM">Premium</option>
+            </select>
+          </label>
+        ) : (
+          <>
+            <label style={ui.label}>
+              Boost
+              <select
+                style={ui.input}
+                value={boostKind}
+                onChange={(e) => setBoostKind(e.target.value)}
+              >
+                <option value="STANDARD">Standard (1-2 ZIPs)</option>
+                <option value="PREMIUM">Premium (all of Jacksonville)</option>
+              </select>
+            </label>
+            <label style={ui.label}>
+              How many
+              <input
+                style={ui.input}
+                type="number"
+                min={1}
+                max={20}
+                value={boostCount}
+                onChange={(e) => setBoostCount(Number(e.target.value))}
+              />
+            </label>
+          </>
+        )}
         <label style={ui.label}>
-          Days
+          {kind === 'PLAN' ? 'Days of the plan' : 'Boosts usable for (days)'}
           <input
             style={ui.input}
             type="number"

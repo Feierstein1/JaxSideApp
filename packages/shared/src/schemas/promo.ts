@@ -15,15 +15,28 @@ export const promoCodeText = z
 /** What the website sends when a business types a code ("Have a code?"). */
 export const promoRedeemSchema = z.strictObject({ code: promoCodeText });
 
-/** An admin makes a code. */
-export const adminPromoCodeSchema = z.strictObject({
-  code: promoCodeText,
-  plan: z.enum(PLAN_CODES),
-  days: z.int().min(1).max(366),
-  maxUses: z.int().min(1).max(10_000),
-  expiresAt: z.iso.datetime({ offset: true }).nullable().default(null),
-  note: z.string().trim().max(300).optional(),
-});
+/** An admin makes a code: a plan for some days (PLAN), or boost credits (BOOST, D278). */
+export const adminPromoCodeSchema = z
+  .strictObject({
+    code: promoCodeText,
+    kind: z.enum(['PLAN', 'BOOST']).default('PLAN'),
+    plan: z.enum(PLAN_CODES).optional(),
+    /** PLAN: days of the plan. BOOST: how long the credits last. */
+    days: z.int().min(1).max(366),
+    boostKind: z.enum(['STANDARD', 'PREMIUM']).optional(),
+    boostCount: z.int().min(1).max(20).optional(),
+    maxUses: z.int().min(1).max(10_000),
+    expiresAt: z.iso.datetime({ offset: true }).nullable().default(null),
+    note: z.string().trim().max(300).optional(),
+  })
+  .refine((c) => c.kind !== 'PLAN' || (!!c.plan && c.plan !== 'FREE' && c.plan !== 'ORGANIZER'), {
+    path: ['plan'],
+    message: 'A plan code gives Standard or Premium',
+  })
+  .refine((c) => c.kind !== 'BOOST' || (!!c.boostKind && !!c.boostCount), {
+    path: ['boostKind'],
+    message: 'A boost code gives a number of Standard or Premium boosts',
+  });
 export type AdminPromoCodeInput = z.input<typeof adminPromoCodeSchema>;
 
 /** An admin turns a code off (or back on). */
@@ -43,3 +56,17 @@ export const boostStartSchema = z
     message: 'Boost one ad or one event',
   });
 export type BoostStartInput = z.input<typeof boostStartSchema>;
+
+/**
+ * D278: Kenny gives boost credits from the admin portal (a business or an organizer): `count`
+ * of `kind`, lasting `days`. The receiver gets a notice and an email.
+ */
+export const adminBoostGiftSchema = z.strictObject({
+  kind: z.enum(['STANDARD', 'PREMIUM']),
+  count: z.int().min(1).max(20),
+  days: z.int().min(1).max(366).default(183),
+  note: z.string().trim().max(300).optional(),
+});
+
+/** D278: a boost's reach: Standard (1-2 ZIPs) or Premium (all of Jacksonville). */
+export type BoostKindName = 'STANDARD' | 'PREMIUM';

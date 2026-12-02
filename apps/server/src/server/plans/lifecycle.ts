@@ -182,6 +182,14 @@ export async function rollPlans(now = new Date()) {
       ) {
         return false;
       }
+      // D278: an organizer's gifted or older plan ends back on the organizer settings.
+      const kind = (
+        await tx.businessAccount.findUnique({ where: { id: s.accountId }, select: { kind: true } })
+      )?.kind;
+      if (kind === 'ORGANIZER') {
+        await placeOnOrganizerPlan(tx, s.accountId, now);
+        return false;
+      }
       await tx.subscription.create({
         data: { accountId: s.accountId, planId: free.id, source: 'FREE_PLAN', startsAt: now },
       });

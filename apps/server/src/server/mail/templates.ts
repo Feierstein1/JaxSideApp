@@ -305,3 +305,14 @@ export function contactAnswerEmail(input: {
     }),
   };
 }
+
+/** D278: a plan or boosts from JaxSide (admin portal gifts). */
+export function giftEmail(to: string, subject: string, lines: string[]): OutgoingMail {
+  const all = [...lines, 'You can see it on JaxSide for Business (jaxside.com).'];
+  return {
+    to,
+    subject,
+    text: all.join('\n\n'),
+    html: renderEmail({ preheader: lines[0] ?? subject, heading: subject, intro: all }),
+  };
+}

@@ -1,4 +1,6 @@
-import { NO_PLAN_ENTITLEMENTS, planEntitlements } from '@jax/shared';
+import { NO_PLAN_ENTITLEMENTS, planEntitlements, type BoostKindName } from '@jax/shared';
+import { sendSafely } from '../mail/mailer';
+import { giftEmail } from '../mail/templates';
 import type { Prisma } from '@/generated/prisma/client';
 import { db } from '../db';
 import { ApiError } from '../http';
@@ -113,9 +115,17 @@ export async function compPlan(
   input: { planId: string; startsAt?: string; endsAt?: string | null; note?: string },
   now = new Date(),
 ) {
-  await ownerAccount(accountId);
+  const account = await ownerAccount(accountId);
   const plan = await db.plan.findUnique({ where: { id: input.planId } });
   if (!plan) throw new ApiError(404, 'NOT_FOUND', 'Plan not found');
+  // D278: organizers have fixed settings (give them boosts instead).
+  if (account.kind === 'ORGANIZER' && plan.code !== 'ORGANIZER') {
+    throw new ApiError(
+      409,
+      'ORGANIZER_NO_PLANS',
+      'Event organizers don’t have plans; give them boosts instead.',
+    );
+  }
   const startsAt = input.startsAt ? new Date(input.startsAt) : now;
   const endsAt = input.endsAt ? new Date(input.endsAt) : null;
   if (endsAt && endsAt <= now) {
@@ -143,7 +153,7 @@ export async function compPlan(
     await tx.businessNotice.create({
       data: {
         accountId,
-        kind: 'FROM_JAXSIDE',
+        kind: 'GIFT_RECEIVED', // D278
         title: `You’re on the ${plan.name} plan`,
         body: endsAt
           ? `Free from JaxSide until ${endsAt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' })}.`
@@ -165,7 +175,88 @@ export async function compPlan(
     );
     return sub;
   });
+  // D278: and an email, so the gift isn't missed.
+  if (account.email) {
+    const until = endsAt
+      ? `until ${endsAt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' })}`
+      : 'with no end date';
+    await sendSafely(
+      giftEmail(account.email, `A gift from JaxSide: the ${plan.name} plan`, [
+        `JaxSide gave your business the ${plan.name} plan, free ${until}.`,
+        ...(input.note ? [input.note] : []),
+      ]),
+      'gift',
+    );
+  }
   return sub;
+}
+
+/**
+ * D278: Kenny gives boost credits (a business or an organizer): `count` of `kind`, lasting
+ * `days`. They can be used on any of the account's live ads; a notice and an email say so.
+ */
+export async function giftBoostCredits(
+  adminId: string,
+  accountId: string,
+  input: { kind: BoostKindName; count: number; days: number; note?: string },
+  now = new Date(),
+) {
+  const account = await ownerAccount(accountId);
+  const expiresAt = new Date(now.getTime() + input.days * 86_400_000);
+  const label = input.kind === 'STANDARD' ? 'Standard' : 'Premium';
+  const what = `${input.count} ${label} boost${input.count === 1 ? '' : 's'}`;
+  const until = expiresAt.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'America/New_York',
+  });
+  await db.$transaction(async (tx) => {
+    await tx.boostCredit.createMany({
+      data: Array.from({ length: input.count }, () => ({
+        accountId,
+        kind: input.kind,
+        source: 'GIFT' as const,
+        givenAt: now,
+        expiresAt,
+        grantedByAdminId: adminId,
+      })),
+    });
+    await tx.businessNotice.create({
+      data: {
+        accountId,
+        kind: 'GIFT_RECEIVED',
+        title: `JaxSide gave you ${what}`,
+        body: `Use them on any of your live ads before ${until}.${input.note ? ` ${input.note}` : ''}`.slice(
+          0,
+          500,
+        ),
+        createdAt: now,
+      },
+    });
+    await audit(
+      adminId,
+      'BOOSTS_GIFT',
+      { type: 'business-account', id: accountId },
+      {
+        kind: input.kind,
+        count: input.count,
+        expiresAt: expiresAt.toISOString(),
+        ...(input.note ? { note: input.note } : {}),
+      },
+      tx,
+    );
+  });
+  if (account.email) {
+    await sendSafely(
+      giftEmail(account.email, `A gift from JaxSide: ${what}`, [
+        `JaxSide gave you ${what}. Use them on any of your live ads (an event ad's boost also features its event on the calendar) before ${until}.`,
+        ...(input.note ? [input.note] : []),
+      ]),
+      'gift',
+    );
+  }
+  return { given: input.count, expiresAt };
 }
 
 /** Ends the business's current plan now (its live ads stop counting toward nothing; B3). */
@@ -209,4 +300,15 @@ export async function entitlementsFor(ownerAccountId: string, now = new Date()) 
     plan: { id: sub.plan.id, code: sub.plan.code, name: sub.plan.name, rank: sub.plan.rank },
     entitlements: { ...NO_PLAN_ENTITLEMENTS, ...planEntitlements(sub.plan.entitlements) },
   };
+}
+
+/** D278: an account's unused, unexpired boost credits, by kind (for the admin business page). */
+export async function boostCreditSummary(accountId: string, now = new Date()) {
+  const rows = await db.boostCredit.groupBy({
+    by: ['kind'],
+    where: { accountId, usedAt: null, expiresAt: { gt: now } },
+    _count: { _all: true },
+  });
+  const n = (k: 'STANDARD' | 'PREMIUM') => rows.find((r) => r.kind === k)?._count._all ?? 0;
+  return { standard: n('STANDARD'), premium: n('PREMIUM') };
 }

@@ -714,3 +714,85 @@ export function AdDecisionForm({
     </div>
   );
 }
+
+/** D278: give boost credits (a business or an organizer); they get a notice and an email. */
+export function BoostGiftForm({ accountId }: { accountId: string }) {
+  const [kind, setKind] = useState<'STANDARD' | 'PREMIUM'>('STANDARD');
+  const [count, setCount] = useState(1);
+  const [days, setDays] = useState(183);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function give() {
+    const what = `${count} ${kind === 'STANDARD' ? 'Standard' : 'Premium'} boost${count === 1 ? '' : 's'}`;
+    if (!window.confirm(`Give ${what}, lasting ${days} days? They get a notice and an email.`))
+      return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await adminFetch(`/api/v1/admin/businesses/${accountId}/boosts`, {
+        method: 'POST',
+        body: { kind, count, days, ...(note.trim() ? { note: note.trim() } : {}) },
+      });
+      window.location.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div style={{ display: 'grid', gap: 8, maxWidth: 520 }}>
+      <label style={ui.label}>
+        Kind
+        <select
+          style={ui.input}
+          value={kind}
+          onChange={(e) => setKind(e.target.value as 'STANDARD' | 'PREMIUM')}
+        >
+          <option value="STANDARD">Standard (1-2 ZIPs they pick)</option>
+          <option value="PREMIUM">Premium (all of Jacksonville)</option>
+        </select>
+      </label>
+      <label style={ui.label}>
+        How many
+        <input
+          style={ui.input}
+          type="number"
+          min={1}
+          max={20}
+          value={count}
+          onChange={(e) => setCount(Number(e.target.value))}
+        />
+      </label>
+      <label style={ui.label}>
+        Usable for (days)
+        <input
+          style={ui.input}
+          type="number"
+          min={1}
+          max={366}
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+        />
+      </label>
+      <label style={ui.label}>
+        Note in the email (optional)
+        <input
+          style={ui.input}
+          value={note}
+          maxLength={300}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+      <button style={ui.button} disabled={busy || count < 1} onClick={() => void give()}>
+        Give boosts
+      </button>
+      {error ? (
+        <p role="alert" style={ui.error}>
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

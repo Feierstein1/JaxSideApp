@@ -17,8 +17,9 @@ export default async function PromoCodesPage() {
     <>
       <h1>Promo codes</h1>
       <p style={ui.muted}>
-        For businesses only. A code for the plan they&apos;re already trying adds its days;
-        otherwise it replaces their free plan for that long, then they move to Free.
+        A plan code is for businesses: on the plan they&apos;re already trying it adds its days;
+        otherwise it replaces their free plan for that long, then they move to Free. A boost code
+        (D278) gives boosts to anyone, businesses and organizers. Each code works once per account.
       </p>
       <PromoCodeForm />
       <h2>Codes</h2>
@@ -33,7 +34,9 @@ export default async function PromoCodesPage() {
                 {c.note ? <div style={ui.muted}>{c.note}</div> : null}
               </td>
               <td style={td}>
-                {c.plan}, {c.days} days
+                {c.kind === 'BOOST'
+                  ? `${c.boostCount} ${c.boostKind === 'PREMIUM' ? 'Premium' : 'Standard'} boost${c.boostCount === 1 ? '' : 's'}, usable ${c.days} days`
+                  : `${c.plan}, ${c.days} days`}
               </td>
               <td style={td}>
                 {c.uses} of {c.maxUses}

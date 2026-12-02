@@ -43,15 +43,24 @@ export async function listPromoCodes() {
 
 export async function createPromoCode(adminId: string, raw: AdminPromoCodeInput) {
   const input = adminPromoCodeSchema.parse(raw);
-  const plan = await db.plan.findUnique({ where: { code: input.plan }, select: { id: true } });
-  if (!plan) throw new ApiError(404, 'PLAN_NOT_FOUND', 'That plan doesn’t exist yet.');
+  const plan =
+    input.kind === 'PLAN'
+      ? await db.plan.findUnique({ where: { code: input.plan! }, select: { id: true } })
+      : null;
+  if (input.kind === 'PLAN' && !plan) {
+    throw new ApiError(404, 'PLAN_NOT_FOUND', 'That plan doesn’t exist yet.');
+  }
   if (await db.promoCode.count({ where: { code: input.code } })) {
     throw new ApiError(409, 'CODE_TAKEN', 'There’s already a code with that name.');
   }
   return db.promoCode.create({
     data: {
       code: input.code,
-      planId: plan.id,
+      kind: input.kind,
+      planId: plan?.id ?? null,
+      // D278: a BOOST code gives credits lasting `days`.
+      boostKind: input.kind === 'BOOST' ? input.boostKind! : null,
+      boostCount: input.kind === 'BOOST' ? input.boostCount! : null,
       days: input.days,
       maxUses: input.maxUses,
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
