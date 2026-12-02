@@ -184,8 +184,8 @@ asked. Every local feature needs it; if you decline, the app shows a screen expl
 button to open Settings." and before the last line: "Where to find things: Report is in the "..."
 menu on an opened post or comment. To block someone, tap their username to open their profile,
 then "..." > Block (Account > Blocked users lists them). Delete account is at the bottom of the
-Account tab. Ads are labeled "Sponsored"; their "..." menu has "Why am I seeing this?" and "Report
-this ad"." and ends with "The app is for adults 18+."
+Account tab." and ends with "The app is for adults 18+." (The ads sentence was taken out 2026-12-02:
+the wipe left no ads for a reviewer to find.)
 
 Google: Play Console → App content → Sign in details (done for review_google). Apple: App Store
 Connect → App Review Information (when enrolled).
