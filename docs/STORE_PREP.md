@@ -199,7 +199,9 @@ Company and accounts (details in `docs/LLC_PROCESS.md`):
       for uploads; revoke in App Store Connect → Users and Access → Integrations if ever needed).
       Not yet submitted for review
 - [x] Google Play Console, organization ($25 once): account `JaxSide LLC`, ID
-      5262362696067233378, owner kenfeier@gmail.com; identity, website (Search Console TXT on
+      5262362696067233378 (app JaxSide: 4974113675587897510; App content page
+      `play.google.com/console/u/0/developers/5262362696067233378/app/4974113675587897510/app-content/overview`),
+      owner kenfeier@gmail.com; identity, website (Search Console TXT on
       jaxside.com), trader status and both phones verified (2026-11-19). Public phone is a Google
       Voice number; public email support@jaxside.com. Next: Create app
 
