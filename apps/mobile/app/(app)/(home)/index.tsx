@@ -118,7 +118,7 @@ export default function HomeFeed() {
       );
       return;
     }
-    router.push('/compose');
+    router.push({ pathname: '/compose', params: { mode: type } });
   }
 
   // D78 / D79: notices and the NEAR YOU line sit at the top of the list and scroll away with

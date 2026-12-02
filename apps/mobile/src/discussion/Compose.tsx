@@ -32,12 +32,23 @@ type Mode = 'text' | 'voice' | 'video';
  * - Voice: the recorder first, with an optional caption.
  * Switching keeps what you made in the other mode, but only the chosen kind is posted.
  */
-export function Compose({ target, placeName }: { target: PostTarget; placeName?: string }) {
+export function Compose({
+  target,
+  placeName,
+  startMode,
+}: {
+  target: PostTarget;
+  placeName?: string;
+  /** D281: the post type the list was filtered to opens the matching form. */
+  startMode?: string;
+}) {
   /** D125: posting into a citywide topic (everyone in Duval sees it). */
   const topic = target.kind === 'general' && target.topicId ? target : null;
   const { state } = useAuth();
   const user = state.status === 'signedIn' ? state.user : undefined;
-  const [mode, setMode] = useState<Mode>('text');
+  const [mode, setMode] = useState<Mode>(
+    startMode === 'voice' || startMode === 'video' ? startMode : 'text',
+  );
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

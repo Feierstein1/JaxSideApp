@@ -168,7 +168,7 @@ export default function PlaceScreen() {
     }
     router.push({
       pathname: '/places/compose',
-      params: { placeId: place.id, placeName: place.name },
+      params: { placeId: place.id, placeName: place.name, mode: type },
     });
   }
 
