@@ -334,8 +334,16 @@ export async function redeemPromo(accountId: string, rawCode: string, now = new 
       });
       subscriptionId = sub.id;
     }
+    // `subscriptionId` is unique: a second code that only added days to the same plan links
+    // nothing (the first redemption already points at it). Same rule as the website.
+    const linked = await tx.promoRedemption.count({ where: { subscriptionId } });
     await tx.promoRedemption.create({
-      data: { codeId: promo.id, accountId, subscriptionId, redeemedAt: now },
+      data: {
+        codeId: promo.id,
+        accountId,
+        subscriptionId: linked ? null : subscriptionId,
+        redeemedAt: now,
+      },
     });
     const sub = await tx.subscription.findUniqueOrThrow({
       where: { id: subscriptionId },

@@ -265,6 +265,12 @@ describe('promo codes (D248 / D278)', () => {
     await expect(redeemPromo(owner, 'JAXLAUNCH')).rejects.toMatchObject({
       code: 'ALREADY_USED_THIS_CODE',
     });
+    // A second code adding days to the same plan works too (hub 2026-12-02: it used to fail on
+    // the unique subscriptionId).
+    await makeCode({ code: 'MOREDAYS', days: 10 });
+    const again = await redeemPromo(owner, 'MOREDAYS');
+    expect(again.subscription!.id).toBe(r.subscription!.id);
+    expect(Math.round((again.subscription!.endsAt!.getTime() - Date.now()) / DAY)).toBe(130);
   });
 
   it('a boost code gives credits, for organizers too', async () => {
