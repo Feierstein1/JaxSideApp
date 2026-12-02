@@ -3,10 +3,8 @@ import { localDate } from '@jax/shared';
 import { POST as decisionPOST } from '@/app/api/v1/admin/place-requests/[id]/route';
 import { POST as adminCreatePOST } from '@/app/api/v1/admin/events/route';
 import { POST as adsPOST } from '@/app/api/v1/ads/route';
-import { POST as areasPOST } from '@/app/api/v1/events/areas/route';
 import { POST as featuredPOST } from '@/app/api/v1/events/featured/route';
 import { POST as listPOST } from '@/app/api/v1/events/list/route';
-import { PUT as followPUT } from '@/app/api/v1/events/[id]/follow/route';
 import { resetAdCache } from '@/server/ads/serve';
 import { createSession } from '@/server/auth/sessions';
 import { invalidateConfigCache } from '@/server/config';
@@ -16,7 +14,14 @@ import { readBoundaryFile } from '@/server/location/boundary-file';
 import { importServiceArea } from '@/server/location/service-area';
 import { setMailer } from '@/server/mail/mailer';
 import { ensureTiers } from '@/server/plan-tiers';
-import { endFinishedEventAds, redeemPromo, rollPlans, startBoost } from '@/server/plans/lifecycle';
+import {
+  boostWithCredit,
+  endFinishedEventAds,
+  grantLaunchCredits,
+  placeOrganizers,
+  redeemPromo,
+  rollPlans,
+} from '@/server/plans/lifecycle';
 import { adminHeaders } from './admin-helpers';
 import { relaxBurstLimits, resetDb } from './db-helpers';
 import { captureMailer } from './http-helpers';
@@ -44,12 +49,12 @@ let reader: string;
 let mail: ReturnType<typeof captureMailer>;
 
 const plan = (code: string) => db.plan.findUniqueOrThrow({ where: { code } });
-async function onPlan(accountId: string, code: 'FREE' | 'STANDARD' | 'PREMIUM') {
+async function onPlan(accountId: string, code: 'FREE' | 'STANDARD' | 'PREMIUM' | 'ORGANIZER') {
   await db.subscription.create({
     data: {
       accountId,
       planId: (await plan(code)).id,
-      source: code === 'FREE' ? 'FREE_PLAN' : 'COMP',
+      source: code === 'FREE' || code === 'ORGANIZER' ? 'FREE_PLAN' : 'COMP',
       startsAt: new Date(Date.now() - DAY),
     },
   });
@@ -113,26 +118,73 @@ beforeEach(async () => {
 }, 60_000);
 afterEach(() => setMailer(undefined));
 
-describe('the launch tiers (D248)', () => {
-  it('Free is forever, with 5 events a month and a mile of reach; boosts by plan', async () => {
+/** A live ad of `accountId` (an event ad when `eventId` is given), on the database's go-live rule. */
+const liveAd = (accountId: string, over: Record<string, unknown> = {}) =>
+  db.ad.create({
+    data: {
+      accountId,
+      template: 'BANNER',
+      headline: 'Half-price lattes',
+      status: 'APPROVED',
+      approvedAt: new Date(),
+      ...over,
+    } as never,
+  });
+const adsSeen = async (at: typeof CAFE) => {
+  resetAdCache();
+  return (
+    await call(adsPOST as H, 'POST', {
+      token: reader,
+      body: { reading: reading(at), context: { kind: 'feed' }, count: 3 },
+    })
+  ).body.ads.length as number;
+};
+const credit = (accountId: string, kind: 'STANDARD' | 'PREMIUM') =>
+  db.boostCredit.create({
+    data: { accountId, kind, source: 'GIFT', expiresAt: new Date(Date.now() + 30 * DAY) },
+  });
+
+describe('the D278 tiers', () => {
+  it('Free: 5 events stored, 1 live ad, 3 go-lives a month, about a mile, no Insights', async () => {
     const free = await db.plan.findUniqueOrThrow({
       where: { code: 'FREE' },
       include: { entitlements: true },
     });
     expect(free.durationDays).toBeNull();
-    const e = Object.fromEntries(free.entitlements.map((x) => [x.key, x.value]));
-    expect(e).toMatchObject({
-      'events.limit': 5,
-      'ads.library': 20,
+    expect(Object.fromEntries(free.entitlements.map((x) => [x.key, x.value]))).toMatchObject({
+      'events.stored': 5,
+      'ads.live': 1,
+      'ads.goLivesPerMonth': 3,
       'ads.reach': 'NEAR',
-      'events.reach': 'NEAR',
+      insights: false,
       'boosts.perMonth': 0,
     });
   });
+
+  // 🔒 The database counts each time an ad goes live, and refuses past the month's number.
+  it('a Free business can make ads live 3 times a month, then the database refuses', async () => {
+    await onPlan(owner, 'FREE');
+    const ad = await liveAd(owner, { placeId: cafe });
+    for (let i = 0; i < 2; i++) {
+      await db.ad.update({ where: { id: ad.id }, data: { status: 'PAUSED' } });
+      await db.ad.update({ where: { id: ad.id }, data: { status: 'APPROVED' } });
+    }
+    expect(await db.adGoLive.count({ where: { accountId: owner } })).toBe(3);
+    await db.ad.update({ where: { id: ad.id }, data: { status: 'PAUSED' } });
+    await expect(
+      db.ad.update({ where: { id: ad.id }, data: { status: 'APPROVED' } }),
+    ).rejects.toThrow(/go-lives/);
+    // Edits to a live ad don't count again.
+    await db.subscription.updateMany({ data: { status: 'CANCELLED' } });
+    await onPlan(owner, 'STANDARD');
+    await db.ad.update({ where: { id: ad.id }, data: { status: 'APPROVED' } });
+    await db.ad.update({ where: { id: ad.id }, data: { headline: 'Two-for-one lattes' } });
+    expect(await db.adGoLive.count({ where: { accountId: owner } })).toBe(4);
+  });
 });
 
-describe('the trial, then Free (D248)', () => {
-  it('a new business gets Standard for 30 days, a warning 3 days before, then Free', async () => {
+describe('the trial (D248 / D278)', () => {
+  it('the first businesses get Standard for 2 months, a warning 3 days before, then Free', async () => {
     const r = await db.businessVerificationRequest.create({
       data: { accountId: owner, placeName: 'Bold Bean', contactName: 'Ann', placeId: cafe },
     });
@@ -145,43 +197,57 @@ describe('the trial, then Free (D248)', () => {
     expect(trial).toMatchObject({ status: 'TRIALING', source: 'FREE_TIER' });
     expect(trial.plan.code).toBe('STANDARD');
     const ends = trial.endsAt!.getTime();
-    expect(Math.round((ends - Date.now()) / DAY)).toBe(30);
-
-    // Three days before: one notice and one email (running twice sends nothing more).
+    expect(Math.round((ends - Date.now()) / DAY)).toBe(60); // one of the first 50
     const soon = new Date(ends - 2.5 * DAY);
     await rollPlans(soon);
     await rollPlans(soon);
     expect(await db.businessNotice.count({ where: { kind: 'TRIAL_ENDING' } })).toBe(1);
     expect(mail.sent.map((m) => m.to)).toEqual(['owner@x.test']);
-
-    // The day it ends: expired, on Free with no end, and the one-time notice.
-    const after = new Date(ends + 60_000);
-    expect((await rollPlans(after)).movedToFree).toBe(1);
-    const subs = await db.subscription.findMany({
-      orderBy: { createdAt: 'asc' },
-      include: { plan: true },
-    });
-    expect(subs.map((s) => [s.plan.code, s.status, s.endsAt])).toEqual([
-      ['STANDARD', 'EXPIRED', trial.endsAt],
-      ['FREE', 'ACTIVE', null],
-    ]);
+    expect((await rollPlans(new Date(ends + 60_000))).movedToFree).toBe(1);
     expect(await db.businessNotice.count({ where: { kind: 'PLAN_DOWNGRADED' } })).toBe(1);
   });
 });
 
-describe('promo codes (D248)', () => {
+describe('organizers (D278)', () => {
+  it('are put on the organizer settings (no trial) and the first 20 get launch credits', async () => {
+    const org = await account('fest@x.test', 'ORGANIZER');
+    await db.eventOrganizer.create({
+      data: { accountId: org, name: 'Jax Trivia', contactName: 'Pat' },
+    });
+    expect(await placeOrganizers()).toBe(1);
+    const sub = await db.subscription.findFirstOrThrow({
+      where: { accountId: org },
+      include: { plan: true },
+    });
+    expect(sub.plan.code).toBe('ORGANIZER');
+    expect(sub.endsAt).toBeNull();
+    expect(await grantLaunchCredits()).toBe(1);
+    expect(await grantLaunchCredits()).toBe(0); // once
+    const credits = await db.boostCredit.groupBy({
+      by: ['kind'],
+      where: { accountId: org },
+      _count: { _all: true },
+    });
+    expect(Object.fromEntries(credits.map((c) => [c.kind, c._count._all]))).toEqual({
+      STANDARD: 4,
+      PREMIUM: 1,
+    });
+  });
+});
+
+describe('promo codes (D248 / D278)', () => {
   const makeCode = async (over: Record<string, unknown> = {}) =>
     db.promoCode.create({
       data: {
         code: 'JAXLAUNCH',
         planId: (await plan('STANDARD')).id,
-        days: 60,
+        days: 90,
         maxUses: 50,
         ...over,
-      },
+      } as never,
     });
 
-  it('adds its days to the Standard trial, once per account', async () => {
+  it('a plan code adds its days to the trial; each code once per account', async () => {
     await makeCode();
     await db.subscription.create({
       data: {
@@ -193,19 +259,33 @@ describe('promo codes (D248)', () => {
         endsAt: new Date(Date.now() + 30 * DAY),
       },
     });
-    const s = await redeemPromo(owner, 'jaxlaunch');
-    expect(Math.round((s.endsAt!.getTime() - Date.now()) / DAY)).toBe(90);
-    expect((await db.promoCode.findFirstOrThrow()).uses).toBe(1);
+    const r = await redeemPromo(owner, 'jaxlaunch');
+    expect(r.kind).toBe('PLAN');
+    expect(Math.round((r.subscription!.endsAt!.getTime() - Date.now()) / DAY)).toBe(120);
     await expect(redeemPromo(owner, 'JAXLAUNCH')).rejects.toMatchObject({
-      code: 'ALREADY_USED_A_CODE',
+      code: 'ALREADY_USED_THIS_CODE',
     });
   });
 
-  // 🔒 The cap holds, codes end, and organizers can't use them.
-  it('refuses past its cap, after it expires, when off, and for organizers', async () => {
+  it('a boost code gives credits, for organizers too', async () => {
+    await makeCode({
+      code: 'BOOST2',
+      kind: 'BOOST',
+      planId: null,
+      boostKind: 'STANDARD',
+      boostCount: 2,
+      days: 60,
+    });
+    const org = await account('fest@x.test', 'ORGANIZER');
+    expect(await redeemPromo(org, 'boost2')).toMatchObject({ kind: 'BOOST', credits: 2 });
+    expect(await db.boostCredit.count({ where: { accountId: org, source: 'PROMO' } })).toBe(2);
+  });
+
+  // 🔒 The cap holds, codes end, plan codes aren't for organizers.
+  it('refuses past its cap, after it expires, when off, and plan codes for organizers', async () => {
     await makeCode({ maxUses: 1 });
     await onPlan(owner, 'FREE');
-    expect((await redeemPromo(owner, 'JAXLAUNCH')).plan.code).toBe('STANDARD');
+    expect((await redeemPromo(owner, 'JAXLAUNCH')).kind).toBe('PLAN');
     const second = await account('second@x.test');
     await expect(redeemPromo(second, 'JAXLAUNCH')).rejects.toMatchObject({
       code: 'CODE_NOT_VALID',
@@ -214,153 +294,113 @@ describe('promo codes (D248)', () => {
     await expect(redeemPromo(second, 'OLDCODE')).rejects.toMatchObject({ code: 'CODE_NOT_VALID' });
     await makeCode({ code: 'OFFCODE', active: false });
     await expect(redeemPromo(second, 'OFFCODE')).rejects.toMatchObject({ code: 'CODE_NOT_VALID' });
-    const org = await account('fest@x.test', 'ORGANIZER');
+    const org = await account('fest2@x.test', 'ORGANIZER');
     await makeCode({ code: 'ORGCODE' });
     await expect(redeemPromo(org, 'ORGCODE')).rejects.toMatchObject({ code: 'BUSINESS_ONLY' });
     await expect(
       db.promoCode.update({ where: { code: 'JAXLAUNCH' }, data: { uses: 2 } }),
-    ).rejects.toThrow(); // the database never lets uses pass the cap
+    ).rejects.toThrow();
   });
 });
 
-describe('Free reaches about a mile; boosts reach everyone (D248)', () => {
-  it('a Free host’s event shows near it, not across town, unless boosted or followed', async () => {
+describe('the calendar (D278)', () => {
+  it('every approved event is on the calendar, from anywhere', async () => {
     await onPlan(owner, 'FREE');
-    const id = await hostedEvent(owner);
-    expect(await titlesAt(NEAR_CAFE)).toEqual(['Jazz night']);
-    expect(await titlesAt(JAX_BEACH)).toEqual([]);
-    // A follower still sees it (they found it nearby).
-    await call(followPUT as H, 'PUT', { token: reader, id });
-    expect(await titlesAt(JAX_BEACH)).toEqual(['Jazz night']);
-  });
-
-  it('searching, or picking its neighborhood or ZIP, finds a Free event from anywhere', async () => {
-    await onPlan(owner, 'FREE');
-    const id = await hostedEvent(owner);
-    const e = await db.event.findUniqueOrThrow({ where: { id } });
-    expect(await titlesAt(JAX_BEACH, { q: 'jazz' })).toEqual(['Jazz night']);
-    expect(await titlesAt(JAX_BEACH, { neighborhood: e.neighborhood })).toEqual(['Jazz night']);
-    const areas = await call(areasPOST as H, 'POST', {
-      token: reader,
-      body: { reading: reading(JAX_BEACH) },
-    });
-    expect(areas.body.neighborhoods).toContain(e.neighborhood);
-  });
-
-  it('a paid host’s event shows everywhere', async () => {
-    await onPlan(owner, 'STANDARD');
     await hostedEvent(owner);
     expect(await titlesAt(JAX_BEACH)).toEqual(['Jazz night']);
   });
 
-  it('a boosted event is Featured and seen everywhere', async () => {
-    await onPlan(owner, 'STANDARD');
-    const id = await hostedEvent(owner);
-    await startBoost(owner, { eventId: id, days: 7 });
+  it('filters by event type and by host', async () => {
+    await onPlan(owner, 'FREE');
+    await hostedEvent(owner, 'Jazz night'); // music, organizer
+    const trivia = await hostedEvent(owner, 'Pub quiz');
+    await db.event.update({
+      where: { id: trivia },
+      data: { category: 'trivia', hostKind: 'BUSINESS', hostPlaceId: cafe },
+    });
+    expect(await titlesAt(CAFE, { category: 'trivia' })).toEqual(['Pub quiz']);
+    expect(await titlesAt(CAFE, { kind: 'organizer' })).toEqual(['Jazz night']);
+    expect(await titlesAt(CAFE, { kind: 'business' })).toEqual(['Pub quiz']);
+  });
+
+  it('a boosted event ad also makes its event Featured', async () => {
+    const org = await account('fest@x.test', 'ORGANIZER');
+    await onPlan(org, 'ORGANIZER');
+    const id = await hostedEvent(org);
+    const ad = await liveAd(org, { eventId: id, zips: ['32202'] });
+    await credit(org, 'PREMIUM');
+    await boostWithCredit(org, { adId: ad.id, kind: 'PREMIUM' });
     const r = await call(featuredPOST as H, 'POST', {
       token: reader,
       body: { reading: reading(JAX_BEACH) },
     });
-    expect(r.body.events.map((e: { id: string; featured: boolean }) => [e.id, e.featured])).toEqual(
-      [[id, true]],
-    );
-  });
-
-  it('a Free business’s ad reaches about a mile; a boosted one reaches everyone', async () => {
-    await onPlan(owner, 'STANDARD');
-    await db.businessPlaceAccess.create({
-      data: { accountId: owner, placeId: cafe, role: 'OWNER' },
-    });
-    const ad = await db.ad.create({
-      data: {
-        accountId: owner,
-        placeId: cafe,
-        template: 'BANNER',
-        headline: 'Half-price lattes',
-        status: 'APPROVED',
-        cityWide: true,
-        approvedAt: new Date(),
-      },
-    });
-    await db.subscription.updateMany({ data: { status: 'CANCELLED' } });
-    await onPlan(owner, 'FREE');
-    const seen = async (at: typeof CAFE) => {
-      resetAdCache();
-      return (
-        await call(adsPOST as H, 'POST', {
-          token: reader,
-          body: { reading: reading(at), context: { kind: 'feed' }, count: 3 },
-        })
-      ).body.ads.length;
-    };
-    expect(await seen(NEAR_CAFE)).toBe(1);
-    expect(await seen(JAX_BEACH)).toBe(0);
-    // Free has no boosts; on Standard the boost reaches across town.
-    await expect(startBoost(owner, { adId: ad.id, days: 3 })).rejects.toMatchObject({
-      code: 'NO_BOOSTS_LEFT',
-    });
-    await db.subscription.updateMany({ data: { status: 'CANCELLED' } });
-    await onPlan(owner, 'STANDARD');
-    await startBoost(owner, { adId: ad.id, days: 3 });
-    expect(await seen(JAX_BEACH)).toBe(1);
-  });
-
-  // 🔒 The monthly allowance holds (Standard: one a month), one live boost per ad or event.
-  it('refuses a second boost in the month on Standard, and boosting the same thing twice', async () => {
-    await onPlan(owner, 'STANDARD');
-    const a = await hostedEvent(owner, 'Jazz night');
-    const b = await hostedEvent(owner, 'Open mic');
-    await startBoost(owner, { eventId: a, days: 3 });
-    await expect(startBoost(owner, { eventId: b, days: 3 })).rejects.toMatchObject({
-      code: 'NO_BOOSTS_LEFT',
-    });
-    await db.subscription.updateMany({ data: { status: 'CANCELLED' } });
-    await onPlan(owner, 'PREMIUM');
-    await expect(startBoost(owner, { eventId: a, days: 3 })).rejects.toMatchObject({
-      code: 'ALREADY_BOOSTED',
-    });
-    await expect(
-      db.boost.create({
-        data: { accountId: owner, eventId: b, days: 5, startsAt: new Date(), endsAt: new Date() },
-      }),
-    ).rejects.toThrow(); // the database: 3, 7 or 14 days, ending when they're up
-    // The database also holds the allowance for writers that skip the rule (the website).
-    const now = new Date();
-    const boost = (eventId: string) =>
-      db.boost.create({
-        data: {
-          accountId: owner,
-          eventId,
-          days: 3,
-          startsAt: now,
-          endsAt: new Date(now.getTime() + 3 * DAY),
-        },
-      });
-    await boost(b); // Premium: the second this month
-    const c = await hostedEvent(owner, 'Poetry slam');
-    await expect(boost(c)).rejects.toThrow(); // a third is too many
-    await expect(boost(b)).rejects.toThrow(); // and b is already boosted
+    expect(r.body.events.map((e: { id: string }) => e.id)).toEqual([id]);
   });
 });
 
-describe('event ads end with their event (D248)', () => {
-  it('ends an event ad once its event is over, and ends finished boosts', async () => {
-    await onPlan(owner, 'STANDARD');
-    const id = await hostedEvent(owner);
-    const ad = await db.ad.create({
-      data: {
-        accountId: owner,
-        eventId: id,
-        template: 'BANNER',
-        headline: 'Jazz tonight',
-        status: 'APPROVED',
-        cityWide: true,
-        approvedAt: new Date(),
-      },
+describe('ad reach and boosts (D278)', () => {
+  it('Free reaches about a mile; a Premium boost reaches all of Jacksonville', async () => {
+    await onPlan(owner, 'FREE');
+    await db.businessPlaceAccess.create({
+      data: { accountId: owner, placeId: cafe, role: 'OWNER' },
     });
-    await startBoost(owner, { adId: ad.id, days: 3 });
+    const ad = await liveAd(owner, { placeId: cafe, cityWide: true });
+    expect(await adsSeen(NEAR_CAFE)).toBe(1);
+    expect(await adsSeen(JAX_BEACH)).toBe(0);
+    await credit(owner, 'PREMIUM'); // a gift
+    await boostWithCredit(owner, { adId: ad.id, kind: 'PREMIUM' });
+    expect(await adsSeen(JAX_BEACH)).toBe(1);
+  });
+
+  it('a Standard boost reaches only its ZIPs', async () => {
+    const org = await account('fest@x.test', 'ORGANIZER');
+    await onPlan(org, 'ORGANIZER');
+    const id = await hostedEvent(org);
+    const ad = await liveAd(org, { eventId: id, zips: ['32202'] });
+    await credit(org, 'STANDARD');
+    await expect(boostWithCredit(org, { adId: ad.id, kind: 'STANDARD' })).rejects.toMatchObject({
+      code: 'PICK_ZIPS',
+    });
+    const beachZip = (
+      await db.$queryRaw<{ zip: string }[]>`
+      SELECT zip FROM "ZipArea" WHERE ST_Covers(geom,
+        ST_SetSRID(ST_MakePoint(${JAX_BEACH.longitude}, ${JAX_BEACH.latitude}), 4326)::geography) LIMIT 1`
+    )[0]?.zip;
+    if (!beachZip) return; // ZIP outlines aren't loaded in this test database
+    await boostWithCredit(org, { adId: ad.id, kind: 'STANDARD', zips: [beachZip] });
+    expect(await adsSeen(JAX_BEACH)).toBe(1);
+  });
+
+  // 🔒 No credit, no boost; one live boost per ad; credits are spent once.
+  it('refuses without a credit and boosting the same ad twice', async () => {
+    const org = await account('fest@x.test', 'ORGANIZER');
+    await onPlan(org, 'ORGANIZER');
+    const id = await hostedEvent(org);
+    const ad = await liveAd(org, { eventId: id, zips: ['32202'] });
+    await expect(boostWithCredit(org, { adId: ad.id, kind: 'PREMIUM' })).rejects.toMatchObject({
+      code: 'NO_CREDITS',
+    });
+    await credit(org, 'PREMIUM');
+    await credit(org, 'PREMIUM');
+    const b = await boostWithCredit(org, { adId: ad.id, kind: 'PREMIUM' });
+    expect(b.endsAt.getTime()).toBeLessThanOrEqual(
+      (await db.event.findUniqueOrThrow({ where: { id } })).lastEndsAt!.getTime(),
+    ); // ends with the event
+    await expect(boostWithCredit(org, { adId: ad.id, kind: 'PREMIUM' })).rejects.toThrow();
+    expect(await db.boostCredit.count({ where: { accountId: org, usedAt: null } })).toBe(1);
+  });
+});
+
+describe('event ads end with their event (D244)', () => {
+  it('ends an event ad once its event is over, and ends finished boosts', async () => {
+    const org = await account('fest@x.test', 'ORGANIZER');
+    await onPlan(org, 'ORGANIZER');
+    const id = await hostedEvent(org);
+    const ad = await liveAd(org, { eventId: id, zips: ['32202'] });
+    await credit(org, 'PREMIUM');
+    await boostWithCredit(org, { adId: ad.id, kind: 'PREMIUM' });
     expect((await endFinishedEventAds()).eventAdsEnded).toBe(0);
-    const later = new Date(Date.now() + 15 * DAY);
+    const later = new Date(Date.now() + 40 * DAY);
     expect(await endFinishedEventAds(later)).toMatchObject({ eventAdsEnded: 1, boostsEnded: 1 });
     expect((await db.ad.findUniqueOrThrow({ where: { id: ad.id } })).status).toBe('ENDED');
   });

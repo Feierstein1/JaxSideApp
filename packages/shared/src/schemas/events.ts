@@ -17,6 +17,15 @@ export const EVENT_CATEGORIES = {
   arts: 'Arts & culture',
   sports: 'Sports & watch parties',
   trivia: 'Trivia & games',
+  // D278: more event types (Kenny's examples: bar crawls), for the type filter and the forms.
+  bar_crawl: 'Bar crawls',
+  comedy: 'Comedy',
+  karaoke: 'Karaoke & open mic',
+  dance: 'Dance & DJ nights',
+  theater: 'Theater & film',
+  networking: 'Networking & classes',
+  charity: 'Charity & fundraisers',
+  church: 'Faith & worship',
   nightlife: 'Nightlife',
   market: 'Markets',
   festival: 'Festivals',
@@ -171,7 +180,10 @@ export const eventFiltersShape = {
     .string()
     .regex(/^\d{5}$/, 'A ZIP code is 5 digits')
     .optional(),
-  kind: z.enum(['all', 'community', 'business']).default('all'),
+  /** D278: who puts it on: everyone, JaxSide / community, businesses, or event organizers. */
+  kind: z.enum(['all', 'community', 'business', 'organizer']).default('all'),
+  /** D278: one event type (EVENT_CATEGORIES). */
+  category: z.enum(categoryKeys).optional(),
   setting: z.enum(['indoor', 'outdoor']).optional(),
   freeOnly: z.boolean().optional(),
   following: z.boolean().optional(),

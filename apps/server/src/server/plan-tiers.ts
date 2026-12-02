@@ -14,7 +14,7 @@ export const STARTER_TIERS: {
   durationDays: number | null;
   entitlements: Required<PlanEntitlements>;
 }[] = [
-  // D204 (owner, 2026-11-05); D248 (owner, 2026-11-13) for launch.
+  // D278 (Kenny, 2026-12-01): the launch tiers (replaces D204 / D248's numbers).
   {
     code: 'FREE',
     name: 'Free',
@@ -22,16 +22,17 @@ export const STARTER_TIERS: {
     durationDays: null,
     entitlements: {
       'ads.live': 1,
+      'ads.goLivesPerMonth': 3,
       'ads.library': 20,
-      'ads.reach': 'NEAR', // D248: about a mile around the place (or the event)
+      'ads.reach': 'NEAR', // about a mile around the place (or the event)
       'ads.maxZips': 1,
       'ads.maxDays': 7,
-      'ads.links': false, // D216: paid plans only
-      insights: true,
+      'ads.links': false,
+      insights: false,
       'insights.reach': 'OWN_ZIP',
       'insights.nearbyZips': 0,
-      'events.limit': 5, // D248: a calendar month
-      'events.reach': 'NEAR', // D248: shown to people near the event
+      'events.limit': null, // unused since D278 (events.stored)
+      'events.stored': 5,
       'boosts.perMonth': 0,
       'storage.maxMB': 250, // D263 (hub)
     },
@@ -42,19 +43,20 @@ export const STARTER_TIERS: {
     rank: 2,
     durationDays: null,
     entitlements: {
-      'ads.live': 3,
+      'ads.live': 4,
+      'ads.goLivesPerMonth': 15,
       'ads.library': 20,
-      'ads.reach': 'ZIPS',
-      'ads.maxZips': 3,
+      'ads.reach': 'ZIPS', // the business picks up to 2 ZIPs (its own isn't automatic)
+      'ads.maxZips': 2,
       'ads.maxDays': null,
       'ads.links': true,
       insights: true,
       'insights.reach': 'NEARBY',
       'insights.nearbyZips': 4,
-      'events.limit': 20, // D248: a calendar month
-      'events.reach': 'CITY',
-      'boosts.perMonth': 1,
-      'storage.maxMB': 1024, // D263 (hub)
+      'events.limit': null,
+      'events.stored': 10,
+      'boosts.perMonth': 0,
+      'storage.maxMB': 1024,
     },
   },
   {
@@ -63,7 +65,8 @@ export const STARTER_TIERS: {
     rank: 3,
     durationDays: null,
     entitlements: {
-      'ads.live': 5,
+      'ads.live': 8,
+      'ads.goLivesPerMonth': 25,
       'ads.library': 20,
       'ads.reach': 'CITY',
       'ads.maxZips': 30,
@@ -72,10 +75,33 @@ export const STARTER_TIERS: {
       insights: true,
       'insights.reach': 'ALL',
       'insights.nearbyZips': 0,
-      'events.limit': null, // D248: no limit
-      'events.reach': 'CITY',
-      'boosts.perMonth': 2,
-      'storage.maxMB': 2048, // D263 (hub)
+      'events.limit': null,
+      'events.stored': 10,
+      'boosts.perMonth': 0,
+      'storage.maxMB': 2048,
+    },
+  },
+  {
+    // D278: event organizers' fixed settings (no subscription to choose, no trial).
+    code: 'ORGANIZER',
+    name: 'Event organizer',
+    rank: 0,
+    durationDays: null,
+    entitlements: {
+      'ads.live': 1,
+      'ads.goLivesPerMonth': 1,
+      'ads.library': 20,
+      'ads.reach': 'ZIPS', // one free event ad, 1 ZIP; boosts reach further
+      'ads.maxZips': 1,
+      'ads.maxDays': null,
+      'ads.links': false,
+      insights: false,
+      'insights.reach': 'OWN_ZIP',
+      'insights.nearbyZips': 0,
+      'events.limit': null,
+      'events.stored': 10,
+      'boosts.perMonth': 0,
+      'storage.maxMB': 250,
     },
   },
 ];

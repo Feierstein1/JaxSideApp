@@ -60,6 +60,7 @@ describe('the starter tiers (D202)', () => {
       include: { entitlements: true, prices: true },
     });
     expect(plans.map((p) => [p.code, p.rank, p.durationDays])).toEqual([
+      ['ORGANIZER', 0, null], // D278: organizers' fixed settings
       ['FREE', 1, null], // D248: Free is forever
       ['STANDARD', 2, null],
       ['PREMIUM', 3, null],
@@ -68,29 +69,37 @@ describe('the starter tiers (D202)', () => {
       true,
     );
     // D204: the owner's values, read back as one object (a "no limit" null survives).
-    expect(planEntitlements(plans[2]!.entitlements)).toEqual({
-      'ads.live': 5,
+    // D278 (Kenny, 2026-12-01): read back as one object (a "no limit" null survives).
+    expect(planEntitlements(plans[3]!.entitlements)).toEqual({
+      'ads.live': 8,
+      'ads.goLivesPerMonth': 25,
       'ads.library': 20,
       'ads.reach': 'CITY',
       'ads.maxZips': 30,
       'ads.maxDays': null,
-      'ads.links': true, // D216
+      'ads.links': true,
       insights: true,
       'insights.reach': 'ALL',
       'insights.nearbyZips': 0,
-      'events.limit': null, // D231 / D248
-      'events.reach': 'CITY', // D248
-      'boosts.perMonth': 2, // D248
+      'events.limit': null,
+      'events.stored': 10,
+      'boosts.perMonth': 0, // no business boosts for sale
       'storage.maxMB': 2048, // D263 (hub)
     });
-    expect(planEntitlements(plans[1]!.entitlements)).toMatchObject({
-      'ads.live': 3,
+    expect(planEntitlements(plans[2]!.entitlements)).toMatchObject({
+      'ads.live': 4,
+      'ads.goLivesPerMonth': 15,
       'ads.reach': 'ZIPS',
-      'ads.maxZips': 3,
-      'insights.reach': 'NEARBY',
-      'insights.nearbyZips': 4,
-      'events.limit': 20, // D248: a calendar month
-      'boosts.perMonth': 1,
+      'ads.maxZips': 2, // picked by the business; its own ZIP isn't automatic
+      'events.stored': 10,
+      insights: true,
+    });
+    expect(planEntitlements(plans[0]!.entitlements)).toMatchObject({
+      'ads.live': 1,
+      'ads.goLivesPerMonth': 1,
+      'ads.maxZips': 1,
+      'events.stored': 10,
+      insights: false, // no Insights for organizers
     });
   });
 
@@ -101,7 +110,7 @@ describe('the starter tiers (D202)', () => {
       data: { value: 2 },
     });
     await ensureTiers(db);
-    expect(await db.plan.count()).toBe(3);
+    expect(await db.plan.count()).toBe(4);
     const e = await db.planEntitlement.findUniqueOrThrow({
       where: { planId_key: { planId: premium.id, key: 'ads.live' } },
     });
@@ -120,7 +129,7 @@ describe('the starter tiers (D202)', () => {
     });
     await ensureTiers(db);
     expect((await tier('STANDARD')).id).toBe(old.id);
-    expect(await db.plan.count()).toBe(3);
+    expect(await db.plan.count()).toBe(4);
   });
 });
 
@@ -132,16 +141,17 @@ describe('what a business can use (D202)', () => {
     expect(now.plan).toMatchObject({ code: 'FREE', rank: 1 });
     expect(now.entitlements).toEqual({
       'ads.live': 1,
-      'ads.library': 20, // D248
-      'ads.reach': 'NEAR', // D248: about a mile
+      'ads.goLivesPerMonth': 3, // D278
+      'ads.library': 20,
+      'ads.reach': 'NEAR', // about a mile
       'ads.maxZips': 1,
       'ads.maxDays': 7,
-      'ads.links': false, // D216: paid plans only
-      insights: true,
+      'ads.links': false,
+      insights: false, // D278: no Insights on Free
       'insights.reach': 'OWN_ZIP',
       'insights.nearbyZips': 0,
-      'events.limit': 5, // D248: a calendar month
-      'events.reach': 'NEAR',
+      'events.limit': null,
+      'events.stored': 5, // D278
       'boosts.perMonth': 0,
       'storage.maxMB': 250, // D263 (hub)
     });

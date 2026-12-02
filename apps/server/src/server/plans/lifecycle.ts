@@ -34,6 +34,45 @@ const currentWhere = (now: Date) => ({
   OR: [{ endsAt: null }, { endsAt: { gt: now } }],
 });
 
+/** D278: how many businesses get the longer launch trial, and how long it is. */
+export const LAUNCH_TRIALS = 50;
+export const LAUNCH_TRIAL_DAYS = 60;
+/** D278: the first organizers' boost credits (4 Standard + 1 Premium), lasting 6 months. */
+export const LAUNCH_CREDIT_ORGANIZERS = 20;
+export const LAUNCH_CREDITS = { STANDARD: 4, PREMIUM: 1 } as const;
+export const CREDIT_MONTHS = 6;
+
+/**
+ * D278: event organizers don't choose a plan: they're on ORGANIZER (no end, no trial). Ends any
+ * other current plan they have. Never fails.
+ */
+export async function placeOnOrganizerPlan(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  now: Date,
+) {
+  const organizer = await tx.plan.findFirst({ where: { code: 'ORGANIZER' }, select: { id: true } });
+  if (!organizer) return;
+  const current = await tx.subscription.findFirst({
+    where: { accountId, status: { in: [...CURRENT] } },
+  });
+  if (current?.planId === organizer.id) return;
+  if (current) {
+    await tx.subscription.update({
+      where: { id: current.id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now,
+        endsAt: now,
+        cancelReason: 'D278: organizers use the organizer settings',
+      },
+    });
+  }
+  await tx.subscription.create({
+    data: { accountId, planId: organizer.id, source: 'FREE_PLAN', startsAt: now },
+  });
+}
+
 /**
  * The account's trial: Standard for `TRIAL_DAYS`, if neither the account nor the place has had
  * one and it has no current plan (never fails; an organizer has no place).
@@ -49,7 +88,10 @@ export async function startTrial(
     select: { id: true },
   });
   if (!standard) return;
-  const endsAt = new Date(now.getTime() + TRIAL_DAYS * DAY_MS);
+  // D278: the first 50 businesses get 2 months of Standard; everyone after that 30 days.
+  const given = await tx.subscription.count({ where: { source: 'FREE_TIER' } });
+  const days = given < LAUNCH_TRIALS ? LAUNCH_TRIAL_DAYS : TRIAL_DAYS;
+  const endsAt = new Date(now.getTime() + days * DAY_MS);
   // ON CONFLICT: the account or place already had its trial, or the account has a plan.
   await tx.$executeRaw`
     INSERT INTO "Subscription"
@@ -67,8 +109,7 @@ async function freeSummary() {
     include: { entitlements: true },
   });
   const e = { ...NO_PLAN_ENTITLEMENTS, ...planEntitlements(free?.entitlements ?? []) };
-  const events =
-    e['events.limit'] === null ? 'unlimited events' : `${e['events.limit']} new events a month`;
+  const events = `${e['events.stored']} events at a time`;
   const ads = `${e['ads.live']} live ad${e['ads.live'] === 1 ? '' : 's'}`;
   return `${events}, ${ads}, shown to people within about a mile`;
 }
@@ -210,20 +251,57 @@ export async function redeemPromo(accountId: string, rawCode: string, now = new 
       where: { id: accountId },
       select: { kind: true, createdById: true },
     });
-    if (!account || account.createdById || account.kind === 'ORGANIZER') {
-      throw new ApiError(403, 'BUSINESS_ONLY', 'Promo codes are for business accounts.');
+    if (!account || account.createdById) {
+      throw new ApiError(403, 'OWNER_ONLY', 'Promo codes are used by the account owner.');
     }
-    if (await tx.promoRedemption.count({ where: { accountId } })) {
-      throw new ApiError(409, 'ALREADY_USED_A_CODE', 'This account already used a promo code.');
+    const promoRow = await tx.promoCode.findUnique({
+      where: { code },
+      select: { id: true, kind: true },
+    });
+    // D278: a PLAN code is for businesses (organizers have no plan to choose); a BOOST code is
+    // for anyone with event ads.
+    if (promoRow?.kind === 'PLAN' && account.kind === 'ORGANIZER') {
+      throw new ApiError(403, 'BUSINESS_ONLY', 'Plan codes are for business accounts.');
+    }
+    if (
+      promoRow &&
+      (await tx.promoRedemption.count({ where: { accountId, codeId: promoRow.id } }))
+    ) {
+      throw new ApiError(409, 'ALREADY_USED_THIS_CODE', 'This account already used this code.');
     }
     // Claim a use atomically (the CHECK also stops uses passing maxUses).
-    const [promo] = await tx.$queryRaw<{ id: string; planId: string; days: number }[]>`
+    const [promo] = await tx.$queryRaw<
+      {
+        id: string;
+        kind: 'PLAN' | 'BOOST';
+        planId: string | null;
+        days: number;
+        boostKind: 'STANDARD' | 'PREMIUM' | null;
+        boostCount: number | null;
+      }[]
+    >`
       UPDATE "PromoCode" SET uses = uses + 1
       WHERE code = ${code} AND active AND uses < "maxUses"
         AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
-      RETURNING id, "planId", days`;
+      RETURNING id, kind::text AS kind, "planId", days, "boostKind"::text AS "boostKind", "boostCount"`;
     if (!promo) {
       throw new ApiError(404, 'CODE_NOT_VALID', 'That code isn’t valid, or it’s all used up.');
+    }
+    if (promo.kind === 'BOOST') {
+      // D278: boost credits, lasting the code's `days`.
+      const expiresAt = new Date(now.getTime() + promo.days * DAY_MS);
+      await tx.boostCredit.createMany({
+        data: Array.from({ length: promo.boostCount ?? 0 }, () => ({
+          accountId,
+          kind: promo.boostKind!,
+          source: 'PROMO' as const,
+          givenAt: now,
+          expiresAt,
+          promoCodeId: promo.id,
+        })),
+      });
+      await tx.promoRedemption.create({ data: { codeId: promo.id, accountId, redeemedAt: now } });
+      return { kind: 'BOOST' as const, credits: promo.boostCount ?? 0, boostKind: promo.boostKind };
     }
     const current = await tx.subscription.findFirst({
       where: { accountId, ...currentWhere(now) },
@@ -251,7 +329,7 @@ export async function redeemPromo(accountId: string, rawCode: string, now = new 
       const sub = await tx.subscription.create({
         data: {
           accountId,
-          planId: promo.planId,
+          planId: promo.planId!,
           source: 'PROMO',
           startsAt: now,
           endsAt,
@@ -265,10 +343,150 @@ export async function redeemPromo(accountId: string, rawCode: string, now = new 
     await tx.promoRedemption.create({
       data: { codeId: promo.id, accountId, subscriptionId, redeemedAt: now },
     });
-    return tx.subscription.findUniqueOrThrow({
+    const sub = await tx.subscription.findUniqueOrThrow({
       where: { id: subscriptionId },
       include: { plan: { select: { code: true, name: true } } },
     });
+    return { kind: 'PLAN' as const, subscription: sub };
+  });
+}
+
+/**
+ * D278: organizer accounts are kept on ORGANIZER (the website should place them at registration;
+ * this daily step catches any it missed, e.g. an older organizer on a trial).
+ */
+export async function placeOrganizers(now = new Date()) {
+  const organizer = await db.plan.findFirst({ where: { code: 'ORGANIZER' }, select: { id: true } });
+  if (!organizer) return 0;
+  const missing = await db.businessAccount.findMany({
+    where: {
+      kind: 'ORGANIZER',
+      createdById: null,
+      revokedAt: null,
+      subscriptions: { none: { planId: organizer.id, status: { in: [...CURRENT] } } },
+    },
+    select: { id: true },
+    take: 500,
+  });
+  for (const a of missing) {
+    await db.$transaction((tx) => placeOnOrganizerPlan(tx, a.id, now));
+  }
+  return missing.length;
+}
+
+// ───────────────────────────── Boost credits (D278) ─────────────────────────────
+
+/**
+ * D278: the first 20 organizers (by when they registered) get 4 Standard and 1 Premium boost
+ * credits, lasting 6 months. Run daily (and safe to run any time): an organizer gets them once.
+ */
+export async function grantLaunchCredits(now = new Date()) {
+  const first = await db.eventOrganizer.findMany({
+    orderBy: [{ createdAt: 'asc' }, { accountId: 'asc' }],
+    take: LAUNCH_CREDIT_ORGANIZERS,
+    select: { accountId: true, status: true },
+  });
+  let granted = 0;
+  for (const o of first) {
+    if (o.status === 'REJECTED' || o.status === 'REVOKED') continue;
+    const done = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('launch-credits:' || ${o.accountId}))`;
+      if (await tx.boostCredit.count({ where: { accountId: o.accountId, source: 'LAUNCH' } })) {
+        return false;
+      }
+      const expiresAt = addMonthsTo(now, CREDIT_MONTHS);
+      await tx.boostCredit.createMany({
+        data: (['STANDARD', 'PREMIUM'] as const).flatMap((kind) =>
+          Array.from({ length: LAUNCH_CREDITS[kind] }, () => ({
+            accountId: o.accountId,
+            kind,
+            source: 'LAUNCH' as const,
+            givenAt: now,
+            expiresAt,
+          })),
+        ),
+      });
+      return true;
+    });
+    if (done) granted++;
+  }
+  return granted;
+}
+
+function addMonthsTo(d: Date, months: number) {
+  const x = new Date(d);
+  x.setUTCMonth(x.getUTCMonth() + months);
+  return x;
+}
+
+/**
+ * D278: boost one of the account's live ads (usually an event ad) with a credit (Standard: 1-2 ZIPs; Premium:
+ * all of Jacksonville). It lasts a month or until the event ends, whichever is first, and also
+ * boosts the event on the calendar. One live boost per ad (the database checks it too). The
+ * website calls the same rule; payments (later) will create the boost with `source: 'PAID'`.
+ */
+export async function boostWithCredit(
+  accountId: string,
+  input: { adId: string; kind: 'STANDARD' | 'PREMIUM'; zips?: string[] },
+  now = new Date(),
+) {
+  const zips = input.kind === 'STANDARD' ? [...new Set(input.zips ?? [])] : [];
+  if (input.kind === 'STANDARD' && (zips.length < 1 || zips.length > 2)) {
+    throw new ApiError(400, 'PICK_ZIPS', 'A Standard boost reaches 1 or 2 ZIP codes you pick.');
+  }
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('ad-slots:' || ${accountId}))`;
+    // Any of its live ads: an event ad (its event still to come) or, D278, a business's own ad
+    // boosted with a gifted or promo credit.
+    const ad = await tx.ad.findFirst({
+      where: { id: input.adId, accountId, status: 'APPROVED' },
+      select: { id: true, eventId: true, event: { select: { lastEndsAt: true, status: true } } },
+    });
+    const eventOver =
+      !!ad?.eventId &&
+      (ad.event?.status !== 'APPROVED' || !ad.event.lastEndsAt || ad.event.lastEndsAt <= now);
+    if (!ad || eventOver) {
+      throw new ApiError(
+        404,
+        'NOT_FOUND',
+        'Boost one of your live ads (an event ad’s event still to come).',
+      );
+    }
+    const credit = await tx.boostCredit.findFirst({
+      where: { accountId, kind: input.kind, usedAt: null, expiresAt: { gt: now } },
+      orderBy: { expiresAt: 'asc' }, // the soonest to expire first
+    });
+    if (!credit) {
+      throw new ApiError(
+        409,
+        'NO_CREDITS',
+        `You have no ${input.kind === 'STANDARD' ? 'Standard' : 'Premium'} boosts left.`,
+      );
+    }
+    // A month later, never past 31 days (Jan 31 + 1 month rolls into March in JavaScript).
+    const monthLater = new Date(
+      Math.min(addMonthsTo(now, 1).getTime(), now.getTime() + 31 * DAY_MS),
+    );
+    const eventEnd = ad.event?.lastEndsAt ?? null;
+    const endsAt = eventEnd && eventEnd < monthLater ? eventEnd : monthLater;
+    const days = Math.max(1, Math.min(31, Math.ceil((endsAt.getTime() - now.getTime()) / DAY_MS)));
+    const boost = await tx.boost.create({
+      data: {
+        accountId,
+        adId: ad.id,
+        kind: input.kind,
+        zips,
+        days,
+        startsAt: now,
+        endsAt,
+        source: 'CREDIT',
+      },
+    });
+    await tx.boostCredit.update({
+      where: { id: credit.id },
+      data: { usedAt: now, boostId: boost.id },
+    });
+    return boost;
   });
 }
 

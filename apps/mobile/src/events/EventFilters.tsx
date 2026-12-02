@@ -1,7 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Pressable, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { CONFIG_DEFAULTS, DARK, type EventAreas } from '@jax/shared';
+import {
+  CONFIG_DEFAULTS,
+  DARK,
+  EVENT_CATEGORIES,
+  type EventAreas,
+  type EventCategory,
+} from '@jax/shared';
 import { useGuest } from '@/auth/guest';
 import { haptic } from '@/motion';
 import { Text } from '@/text';
@@ -159,6 +165,24 @@ export function EventFilterBar() {
               active={f.kind === 'business'}
               onPress={() => setF({ ...f, kind: 'business' })}
             />
+            {/* D278: event organizers on their own. */}
+            <Chip
+              label="Organizers"
+              icon="megaphone-outline"
+              active={f.kind === 'organizer'}
+              onPress={() => setF({ ...f, kind: 'organizer' })}
+            />
+          </Group>
+          {/* D278: one event type (tap again to clear). */}
+          <Group title="Type">
+            {(Object.keys(EVENT_CATEGORIES) as EventCategory[]).map((c) => (
+              <Chip
+                key={c}
+                label={EVENT_CATEGORIES[c]}
+                active={f.category === c}
+                onPress={() => setF({ ...f, category: f.category === c ? undefined : c })}
+              />
+            ))}
           </Group>
           <Group title="Setting">
             <Chip

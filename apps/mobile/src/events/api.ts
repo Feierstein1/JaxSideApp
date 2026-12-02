@@ -20,13 +20,19 @@ import { getFreshReading } from '@/location/device';
  */
 
 /** The filters the tab sends (search, nearby, who, setting, cost, followed). */
-export type Filters = Omit<EventFilters, 'kind'> & { kind: 'all' | 'community' | 'business' };
+export type Filters = Omit<EventFilters, 'kind'> & {
+  kind: 'all' | 'community' | 'business' | 'organizer';
+};
 
 /** Only the filters that are on (keeps requests small). */
 function active(f: Filters) {
   return {
     ...(f.q?.trim() ? { q: f.q.trim() } : {}),
     ...(f.nearby ? { nearby: true } : {}),
+    // D248's "Where" choices (fixed: they weren't sent before) and D278's event type.
+    ...(f.neighborhood ? { neighborhood: f.neighborhood } : {}),
+    ...(f.zip ? { zip: f.zip } : {}),
+    ...(f.category ? { category: f.category } : {}),
     ...(f.kind !== 'all' ? { kind: f.kind } : {}),
     ...(f.setting ? { setting: f.setting } : {}),
     ...(f.freeOnly ? { freeOnly: true } : {}),
@@ -100,6 +106,7 @@ export const filterCount = (f: Filters) =>
   [
     f.nearby || f.neighborhood || f.zip,
     f.kind !== 'all',
+    f.category, // D278
     f.setting,
     f.freeOnly,
     f.following,

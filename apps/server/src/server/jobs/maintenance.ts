@@ -14,7 +14,12 @@ import { purgeOldMessageEvidence } from '../social/messages';
 
 import { purgeDeletedAccounts } from '../auth/account';
 import { getConfig } from '../config';
-import { endFinishedEventAds, rollPlans } from '../plans/lifecycle';
+import {
+  endFinishedEventAds,
+  grantLaunchCredits,
+  placeOrganizers,
+  rollPlans,
+} from '../plans/lifecycle';
 import { db } from '../db';
 import { logger } from '../logger';
 import { deleteInBatches } from './batch';
@@ -59,6 +64,9 @@ export interface MaintenanceReport extends Partial<Omit<RetentionReport, 'notifi
   subscriptionsExpired?: number;
   /** D248: accounts moved to Free, ending notices sent, event ads and boosts ended. */
   movedToFree?: number;
+  /** D278: organizers put on ORGANIZER; organizers given their launch boost credits. */
+  organizersPlaced?: number;
+  launchCreditsGranted?: number;
   planEndingNotices?: number;
   eventAdsEnded?: number;
   boostsEnded?: number;
@@ -187,6 +195,9 @@ async function maintain(now: Date): Promise<MaintenanceReport> {
     topicsPurged: await purgeDeletedTopics(now),
     // D202 / D248: plans past their end are expired and the account moves to Free; trials and
     // promos ending soon get their notice and email; finished event ads and boosts end.
+    // D278: organizers on their fixed settings first (so they never roll to Free), launch credits.
+    organizersPlaced: await placeOrganizers(now),
+    launchCreditsGranted: await grantLaunchCredits(now),
     ...(await rollPlans(now)),
     ...(await endFinishedEventAds(now)),
     // D206: ad view marks after two days; Interested / Not interested once past both windows.

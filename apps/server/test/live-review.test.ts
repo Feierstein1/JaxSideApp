@@ -87,6 +87,15 @@ beforeEach(async () => {
   cafe = (await db.businessPlace.findFirstOrThrow()).id;
   owner = (await db.businessAccount.create({ data: { email: 'o@x.test', passwordHash: 'x' } })).id;
   await db.businessPlaceAccess.create({ data: { accountId: owner, placeId: cafe, role: 'OWNER' } });
+  // D278: making ads live counts against the plan's go-lives (Premium has room for these tests).
+  await db.subscription.create({
+    data: {
+      accountId: owner,
+      planId: (await db.plan.findUniqueOrThrow({ where: { code: 'PREMIUM' } })).id,
+      source: 'COMP',
+      startsAt: new Date(Date.now() - 86_400_000),
+    },
+  });
   admin = await adminHeaders((await createTestUser('mod_live', { role: 'ADMIN' })).id);
 }, 60_000);
 

@@ -4,6 +4,7 @@ import { ADMIN_PAGE_SIZE, pageNumber, slicePage } from '@/server/admin/paging';
 import { listCases } from '@/server/admin/queue';
 import { statsDay } from '@/server/ads/serve';
 import { db } from '@/server/db';
+import { ensureTiers } from '@/server/plan-tiers';
 import { importOsmPlaces } from '@/server/directory/osm';
 import { readBoundaryFile } from '@/server/location/boundary-file';
 import { importServiceArea } from '@/server/location/service-area';
@@ -47,6 +48,16 @@ beforeEach(async () => {
   cafe = (await db.businessPlace.findFirstOrThrow()).id;
   owner = await db.businessAccount.create({
     data: { email: 'owner@boldbean.com', passwordHash: 'x' },
+  });
+  // D278: making ads live counts against the plan's go-lives.
+  await ensureTiers(db);
+  await db.subscription.create({
+    data: {
+      accountId: owner.id,
+      planId: (await db.plan.findUniqueOrThrow({ where: { code: 'PREMIUM' } })).id,
+      source: 'COMP',
+      startsAt: new Date(Date.now() - 86_400_000),
+    },
   });
 });
 

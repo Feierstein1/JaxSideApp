@@ -22,7 +22,10 @@ export async function listPromoCodes() {
   return codes.map((c) => ({
     id: c.id,
     code: c.code,
-    plan: c.plan.name,
+    plan: c.plan?.name ?? null,
+    kind: c.kind,
+    boostKind: c.boostKind,
+    boostCount: c.boostCount,
     days: c.days,
     maxUses: c.maxUses,
     uses: c.uses,

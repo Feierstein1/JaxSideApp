@@ -27,6 +27,8 @@ describe('planEntitlements', () => {
   it('the input schema refuses what reading would ignore', () => {
     expect(planEntitlementInputSchema.safeParse({ key: 'ads.live', value: 2 }).success).toBe(true);
     expect(planEntitlementInputSchema.safeParse({ key: 'nope', value: 2 }).success).toBe(false);
-    expect(planEntitlementInputSchema.safeParse({ key: 'ads.live', value: 6 }).success).toBe(false);
+    expect(planEntitlementInputSchema.safeParse({ key: 'ads.live', value: 11 }).success).toBe(
+      false,
+    ); // D278: up to 10
   });
 });

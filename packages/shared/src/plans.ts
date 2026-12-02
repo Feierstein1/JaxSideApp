@@ -8,7 +8,8 @@ import { z } from 'zod';
  */
 
 /** Fixed tier codes the code relies on (display names can change). */
-export const PLAN_CODES = ['FREE', 'STANDARD', 'PREMIUM'] as const;
+/** D278: ORGANIZER holds event organizers' fixed settings (no price, no end, no trial). */
+export const PLAN_CODES = ['FREE', 'STANDARD', 'PREMIUM', 'ORGANIZER'] as const;
 export type PlanCode = (typeof PLAN_CODES)[number];
 
 /**
@@ -25,8 +26,6 @@ export const TRIAL_NOTICE_DAYS = 3;
  * NEAR = within `reach.nearMeters` (about a mile) of the place, or of the event for an event ad.
  */
 export const AD_REACH = ['OWN_ZIP', 'ZIPS', 'CITY', 'NEAR'] as const;
-/** D248: who sees an account's events: people near the event (Free) or everyone. */
-export const EVENT_REACH = ['NEAR', 'CITY'] as const;
 /** D248: boost lengths a business can pick (one ad or one event). */
 export const BOOST_DAYS = [3, 7, 14] as const;
 /** D204: which ZIPs Insights covers: the place's own, its own and nearby ones, or all. */
@@ -34,7 +33,14 @@ export const INSIGHTS_REACH = ['OWN_ZIP', 'NEARBY', 'ALL'] as const;
 
 export const PLAN_ENTITLEMENTS = {
   /** Ads live at once (D167; D204: up to 5). */
-  'ads.live': z.number().int().min(0).max(5),
+  /** D278: Free 1, Standard 4, Premium 8; organizers 1. */
+  'ads.live': z.number().int().min(0).max(10),
+  /**
+   * D278: times an ad may be made live per Jacksonville calendar month (including putting one
+   * back), so free ads can't be cycled. Free 3, Standard 15, Premium 25; organizers 1. Counted in
+   * `AdGoLive`; a database trigger refuses past it.
+   */
+  'ads.goLivesPerMonth': z.number().int().min(0).max(1000),
   /** D204: ads saved in the library (drafts and past ones count). */
   'ads.library': z.number().int().min(0).max(20),
   /** D204: where its ads may show (OWN_ZIP: set by the website, not the owner). */
@@ -58,7 +64,11 @@ export const PLAN_ENTITLEMENTS = {
    */
   'events.limit': z.number().int().min(0).max(1000).nullable(),
   /** D248: Free events (and their ads) show only near the event; paid ones everywhere. */
-  'events.reach': z.enum(EVENT_REACH),
+  /**
+   * D278: upcoming or ongoing events an account may have at once (ended or deleted ones don't
+   * count). Free 5, Standard 10, Premium 10; organizers 10. Replaces `events.limit` (unused now).
+   */
+  'events.stored': z.number().int().min(0).max(1000),
   /** D248: boosts the account may start per calendar month (Free 0, Standard 1, Premium 2). */
   'boosts.perMonth': z.number().int().min(0).max(31),
   /**
@@ -86,7 +96,8 @@ export const NO_PLAN_ENTITLEMENTS: Required<PlanEntitlements> = {
   'insights.nearbyZips': 0,
   // D231: without a current plan, no new events (like ads).
   'events.limit': 0,
-  'events.reach': 'NEAR',
+  'events.stored': 0,
+  'ads.goLivesPerMonth': 0,
   'boosts.perMonth': 0,
   'storage.maxMB': 0,
 };

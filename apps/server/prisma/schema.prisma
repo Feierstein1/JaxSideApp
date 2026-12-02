@@ -1862,11 +1862,13 @@ model BusinessAccount {
   teamMembership        BusinessTeamMember[]   @relation("TeamMember")
   teamInvitesSent       BusinessTeamMember[]   @relation("TeamInviter")
   /// D248: promo codes this account used (one, ever) and boosts it started.
-  promoRedemption       PromoRedemption?
+  promoRedemptions      PromoRedemption[]
   boosts                Boost[]
   /// D242: changes to a place's details, or to the organizer name, waiting for JaxSide.
   placeChangeRequests   PlaceChangeRequest[]
   organizerNameRequests OrganizerNameRequest[]
+  adGoLives             AdGoLive[]
+  boostCredits          BoostCredit[]
 
   @@index([createdById])
   @@index([defaultEventMediaId])
@@ -2211,6 +2213,7 @@ model Ad {
   serveStats    AdServeStats[]
   tapMarks      AdTapMark[]
   boosts        Boost[]
+  adGoLives     AdGoLive[]
 
   @@index([accountId, status])
   @@index([status, startsAt, endsAt])
@@ -2319,6 +2322,7 @@ enum BusinessNoticeKind {
   EVENT_DUPLICATE // D242: the event sent is already on the calendar
   TRIAL_ENDING // D248: the trial (or a promo) ends in 3 days; Free comes next
   PLAN_DOWNGRADED // D248: now on Free (the website shows it once at sign-in)
+  GIFT_RECEIVED // D278: JaxSide gave a plan or boost credits (also emailed)
   PLACE_CHANGE_APPROVED // D242: the place's new details are live
   PLACE_CHANGE_REJECTED // D242: the change was turned down (the note says why)
   ORGANIZER_NAME_APPROVED // D242
@@ -2941,7 +2945,12 @@ model OrganizerNameRequest {
 model PromoCode {
   id          String            @id @default(uuid(7)) @db.Uuid
   code        String            @unique @db.VarChar(24)
-  planId      String            @db.Uuid
+  /// D278: PLAN gives `days` of `plan`; BOOST gives `boostCount` credits of `boostKind`.
+  kind        PromoCodeKind     @default(PLAN)
+  boostKind   BoostKind?
+  boostCount  Int?
+  /// The plan a PLAN code gives (null for BOOST codes).
+  planId      String?           @db.Uuid
   days        Int
   maxUses     Int
   uses        Int               @default(0)
@@ -2951,23 +2960,34 @@ model PromoCode {
   /// The admin (User id) who made it.
   createdById String?           @db.Uuid
   createdAt   DateTime          @default(now()) @db.Timestamptz(3)
-  plan        Plan              @relation(fields: [planId], references: [id])
+  plan        Plan?             @relation(fields: [planId], references: [id], onDelete: Restrict)
   redemptions PromoRedemption[]
+  credits     BoostCredit[]
 
   @@index([planId])
+}
+
+/// D278: what a promo code gives.
+enum PromoCodeKind {
+  PLAN
+  BOOST
 }
 
 /// D248: an account used a promo code (one code per account, ever).
 model PromoRedemption {
   id             String          @id @default(uuid(7)) @db.Uuid
   codeId         String          @db.Uuid
-  accountId      String          @unique @db.Uuid
-  subscriptionId String          @unique @db.Uuid
+  /// D278: each code once per account (was: one code per account, ever).
+  accountId      String          @db.Uuid
+  /// The plan it gave (PLAN codes); null for BOOST codes, which give BoostCredit rows.
+  subscriptionId String?         @unique @db.Uuid
   redeemedAt     DateTime        @default(now()) @db.Timestamptz(3)
   code           PromoCode       @relation(fields: [codeId], references: [id], onDelete: Restrict)
   account        BusinessAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  subscription   Subscription    @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscription   Subscription?   @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
+  @@unique([codeId, accountId])
+  @@index([accountId])
   @@index([codeId, redeemedAt])
 }
 
@@ -2979,9 +2999,24 @@ enum BoostStatus {
 }
 
 enum BoostSource {
-  PLAN // from the plan's monthly allowance (`boosts.perMonth`)
+  PLAN // from the plan's monthly allowance (`boosts.perMonth`; 0 everywhere since D278)
   COMP // an admin gave it
   PAID // bought (later)
+  CREDIT // D278: a BoostCredit was used on it
+  PROMO // D278: from a promo code directly
+}
+
+/// D278: how far a boost reaches: two chosen ZIPs, or all of Jacksonville.
+enum BoostKind {
+  STANDARD
+  PREMIUM
+}
+
+/// D278: where a boost credit came from.
+enum BoostCreditSource {
+  LAUNCH // the first 20 organizers: 4 Standard + 1 Premium
+  GIFT // JaxSide gave it (admin portal)
+  PROMO // a promo code
 }
 
 /**
@@ -2993,6 +3028,10 @@ model Boost {
   accountId        String          @db.Uuid
   adId             String?         @db.Uuid
   eventId          String?         @db.Uuid
+  /// D278: Standard (its `zips`) or Premium (all of Jacksonville); null for older boosts (city-wide).
+  kind             BoostKind?
+  /// D278: a Standard boost's ZIPs (up to 2).
+  zips             String[]        @default([]) @db.Char(5)
   days             Int
   startsAt         DateTime        @db.Timestamptz(3)
   endsAt           DateTime        @db.Timestamptz(3)
@@ -3003,6 +3042,7 @@ model Boost {
   account          BusinessAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   ad               Ad?             @relation(fields: [adId], references: [id], onDelete: Cascade)
   event            Event?          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  boostCredit      BoostCredit?
 
   @@index([accountId, startsAt])
   @@index([status, endsAt])
@@ -3117,4 +3157,46 @@ model PlaceEditSuggestion {
   @@unique([placeId, userId], map: "PlaceEditSuggestion_one_open", where: raw("status = 'PENDING'"))
   @@index([status, createdAt])
   @@index([userId])
+}
+
+/**
+ * D278: one row each time an ad becomes live (status → APPROVED, including putting one back).
+ * A database trigger writes it and refuses past the plan's `ads.goLivesPerMonth` in that
+ * Jacksonville calendar month, so free ads can't be cycled.
+ */
+model AdGoLive {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  accountId String          @db.Uuid
+  adId      String          @db.Uuid
+  at        DateTime        @default(now()) @db.Timestamptz(3)
+  account   BusinessAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ad        Ad              @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, at])
+  @@index([adId])
+}
+
+/**
+ * D278: a boost an account may use on one of its event ads (Standard: 2 ZIPs; Premium: all of
+ * Jacksonville). The first 20 organizers get 4 Standard + 1 Premium (LAUNCH); JaxSide can give
+ * more (GIFT); promo codes give them (PROMO). Unused credits expire.
+ */
+model BoostCredit {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  accountId        String            @db.Uuid
+  kind             BoostKind
+  source           BoostCreditSource
+  givenAt          DateTime          @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime          @db.Timestamptz(3)
+  usedAt           DateTime?         @db.Timestamptz(3)
+  /// The boost it paid for, once used.
+  boostId          String?           @unique @db.Uuid
+  promoCodeId      String?           @db.Uuid
+  grantedByAdminId String?           @db.Uuid
+  account          BusinessAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  boost            Boost?            @relation(fields: [boostId], references: [id], onDelete: SetNull)
+  promoCode        PromoCode?        @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, expiresAt])
+  @@index([promoCodeId])
 }

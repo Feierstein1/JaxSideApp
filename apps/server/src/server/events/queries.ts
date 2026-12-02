@@ -40,39 +40,25 @@ const VISIBLE = Prisma.sql`e.status IN ('APPROVED', 'CANCELLED') AND e.latitude 
 const pinOf = Prisma.sql`ST_SetSRID(ST_MakePoint(e.longitude, e.latitude), 4326)::geography`;
 
 /** D248: the event has a live boost from its host (Featured; seen everywhere in Duval). */
-const BOOSTED = Prisma.sql`EXISTS (SELECT 1 FROM "Boost" b WHERE b."eventId" = e.id
-  AND b.status = 'ACTIVE' AND b."startsAt" <= now() AND b."endsAt" > now())`;
-
-/**
- * D248: whose events everyone sees. A host on a plan whose `events.reach` is NEAR (Free, or no
- * plan) is seen only within `reach.nearMeters` of the event, unless it's boosted or the viewer
- * follows it. JaxSide's own events (no host account) show everywhere.
- */
-const hostReachesAll = Prisma.sql`COALESCE((
-  SELECT pe.value #>> '{}' FROM "Subscription" sub
-  JOIN "PlanEntitlement" pe ON pe."planId" = sub."planId" AND pe.key = 'events.reach'
-  WHERE sub."accountId" = e."businessAccountId"
-    AND sub.status IN ('TRIALING', 'ACTIVE', 'PAST_DUE') AND sub."startsAt" <= now()
-    AND (sub."endsAt" IS NULL OR sub."endsAt" > now())
-  LIMIT 1), 'NEAR') = 'CITY'`;
-const reachSql = (viewerId: string, at: GeoPoint, nearMeters: number) =>
-  Prisma.sql`(e."businessAccountId" IS NULL OR ${hostReachesAll} OR ${BOOSTED}
-    OR ST_DWithin(${pinOf}, ${pointSql(at)}, ${nearMeters})
-    OR EXISTS (SELECT 1 FROM "EventFollow" rf
-               WHERE rf."eventId" = e.id AND rf."userId" = ${viewerId}::uuid))`;
 const pointSql = (p: GeoPoint) =>
   Prisma.sql`ST_SetSRID(ST_MakePoint(${p.longitude}, ${p.latitude}), 4326)::geography`;
 
-type Filters = Omit<EventFilters, 'kind'> & { kind?: 'all' | 'community' | 'business' };
+/**
+ * D244 / D278: the event is boosted (Featured): a live boost on the event itself, or on one of
+ * its ads (a boosted event ad also boosts its event on the calendar, for the same time).
+ */
+const BOOSTED = Prisma.sql`EXISTS (SELECT 1 FROM "Boost" b
+  WHERE b.status = 'ACTIVE' AND b."startsAt" <= now() AND b."endsAt" > now()
+    AND (b."eventId" = e.id OR b."adId" IN (SELECT a.id FROM "Ad" a WHERE a."eventId" = e.id)))`;
+
+type Filters = Omit<EventFilters, 'kind'> & {
+  kind?: 'all' | 'community' | 'business' | 'organizer';
+};
 
 /** The filters as SQL on `e` (Event) and `p` (its place). */
 async function filterSql(viewerId: string, at: GeoPoint, f: Filters): Promise<Prisma.Sql[]> {
   const out: Prisma.Sql[] = [VISIBLE];
-  // D248: Free accounts' events show near the event, unless the person searched or picked
-  // that event's neighborhood or ZIP ("Where"), which finds every approved event there.
-  if (!f.q && !f.neighborhood && !f.zip) {
-    out.push(reachSql(viewerId, at, await getConfig('reach.nearMeters')));
-  }
+  // D278: every approved event is on the calendar (D248's nearby-only rule for Free is gone).
   if (f.neighborhood) out.push(Prisma.sql`e.neighborhood = ${f.neighborhood}`);
   if (f.zip) out.push(Prisma.sql`e.zip = ${f.zip}`);
   if (f.q) {
@@ -85,7 +71,10 @@ async function filterSql(viewerId: string, at: GeoPoint, f: Filters): Promise<Pr
     out.push(Prisma.sql`ST_DWithin(${pinOf}, ${pointSql(at)}, ${meters})`);
   }
   if (f.kind === 'business') out.push(Prisma.sql`e."hostKind" = 'BUSINESS'`);
-  if (f.kind === 'community') out.push(Prisma.sql`e."hostKind" <> 'BUSINESS'`);
+  if (f.kind === 'organizer') out.push(Prisma.sql`e."hostKind" = 'ORGANIZER'`);
+  if (f.kind === 'community') out.push(Prisma.sql`e."hostKind" = 'COMMUNITY'`);
+  // D278: one event type.
+  if (f.category) out.push(Prisma.sql`e.category = ${f.category}`);
   if (f.setting === 'indoor') out.push(Prisma.sql`e.setting IN ('INDOOR', 'MIXED')`);
   if (f.setting === 'outdoor') out.push(Prisma.sql`e.setting IN ('OUTDOOR', 'MIXED')`);
   if (f.freeOnly) out.push(Prisma.sql`e.free`);

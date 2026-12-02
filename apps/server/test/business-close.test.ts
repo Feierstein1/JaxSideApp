@@ -163,6 +163,7 @@ describe('closing a business account (D261)', () => {
       data: {
         accountId: owner,
         eventId: evt,
+        source: 'COMP', // D278: no plan includes boosts; JaxSide gave this one
         days: 3,
         startsAt: now,
         endsAt: new Date(now.getTime() + 3 * DAY),

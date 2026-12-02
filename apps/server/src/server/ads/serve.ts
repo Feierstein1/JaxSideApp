@@ -131,19 +131,17 @@ async function loadLiveAds(now: Date): Promise<LiveAd[]> {
   const [boostRows, nearMeters] = await Promise.all([
     db.boost.findMany({
       where: { status: 'ACTIVE', startsAt: { lte: now }, endsAt: { gt: now } },
-      select: { adId: true, eventId: true },
+      select: { adId: true, eventId: true, kind: true, zips: true },
     }),
     getConfig('reach.nearMeters'),
   ]);
-  const boostedEvents = new Set(boostRows.map((b) => b.eventId).filter(Boolean));
-  const boostedAds = new Set(
-    rows
-      .filter(
-        (r) =>
-          boostRows.some((b) => b.adId === r.id) || (r.eventId && boostedEvents.has(r.eventId)),
-      )
-      .map((r) => r.id),
-  );
+  // D278: an ad's live boost (its own, or its event's): Standard reaches its 1-2 ZIPs, Premium
+  // (and boosts from before D278, which have no kind) all of Jacksonville.
+  const boostOf = new Map<string, { zips: string[] | null }>();
+  for (const r of rows) {
+    const b = boostRows.find((x) => x.adId === r.id || (!!r.eventId && x.eventId === r.eventId));
+    if (b) boostOf.set(r.id, { zips: b.kind === 'STANDARD' ? b.zips.map((z) => z.trim()) : null });
+  }
   // D240: paid tiers show more often: weight = the plan's rank (Free 1, Standard 2, Premium 3).
   const ranks = new Map(subs.map((s) => [s.accountId, Math.max(1, Math.min(3, s.plan.rank))]));
   const perAccount = new Map<string, number>();
@@ -167,8 +165,13 @@ async function loadLiveAds(now: Date): Promise<LiveAd[]> {
     const ownZipEvent = !!r.event && plan['ads.reach'] === 'OWN_ZIP';
     // D248: Free reaches about a mile around the place (or the event), whatever the ad row
     // says; a boost (the business's) reaches everyone in Duval.
-    const boosted = boostedAds.has(r.id);
+    const boost = boostOf.get(r.id);
+    const boosted = !!boost;
+    const cityBoost = boosted && boost!.zips === null;
     const near = !boosted && plan['ads.reach'] === 'NEAR';
+    // D278: a plan's ZIPs are capped at its `ads.maxZips` (Standard 2, organizers 1), whatever the
+    // ad row says; a Standard boost reaches its own ZIPs instead.
+    const planZips = plan['ads.reach'] === 'ZIPS' ? r.zips.slice(0, plan['ads.maxZips']) : r.zips;
     out.push({
       id: r.id,
       accountId: r.accountId,
@@ -178,9 +181,18 @@ async function loadLiveAds(now: Date): Promise<LiveAd[]> {
       mediaWidth: r.media?.width ?? null,
       mediaHeight: r.media?.height ?? null,
       adultsOnly: r.adultsOnly,
-      zips: boosted || near ? [] : ownZipEvent ? (r.event!.zip ? [r.event!.zip] : []) : r.zips,
+      zips:
+        cityBoost || near
+          ? []
+          : boosted
+            ? boost!.zips!
+            : ownZipEvent
+              ? r.event!.zip
+                ? [r.event!.zip]
+                : []
+              : planZips,
       radiusMeters: boosted ? null : near ? nearMeters : ownZipEvent ? null : r.radiusMeters,
-      cityWide: boosted ? true : near || ownZipEvent ? false : r.cityWide,
+      cityWide: cityBoost ? true : boosted || near || ownZipEvent ? false : r.cityWide,
       promoted: boosted,
       // D216: a downgrade hides the button at once (the website also pauses such ads).
       link:
