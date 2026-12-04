@@ -9,28 +9,31 @@ topics are written as open questions so the app doesn't look like it takes a sid
 
 ## Launch set (live 2026-12-03, D283)
 
-Sixteen citywide topics, created in the admin portal with **no description**: the title is the
+Nineteen citywide topics (17-19 added 2026-12-04 and shown first in the app), created in the admin portal with **no description**: the title is the
 question and people's posts are the conversation. They show the gold ADMIN tag (D283). Listed
 newest first, the way the app shows them.
 
-| #   | Title                                                               | Category                |
-| --- | ------------------------------------------------------------------- | ----------------------- |
-| 1   | Rent and the housing market: how are you holding up?                | Prices & cost of living |
-| 2   | Your commute: how bad is it?                                        | Getting around          |
-| 3   | Corporate life in Jax: how do you feel about your job and company?  | Community               |
-| 4   | Road rage stories: what have you seen out there?                    | Getting around          |
-| 5   | Craziest thing you've seen around town                              | Other                   |
-| 6   | How safe do you feel in your neighborhood?                          | Safety                  |
-| 7   | Homelessness in Jax: are the current programs working?              | Community               |
-| 8   | If you could change one thing about Jacksonville, what would it be? | City & politics         |
-| 9   | Recent city changes you don't like                                  | City & politics         |
-| 10  | Are you happy with JEA's recent decisions?                          | City & politics         |
-| 11  | Best bar in Jax, and why?                                           | Food & fun              |
-| 12  | Most underrated local restaurant                                    | Food & fun              |
-| 13  | Best dog-friendly spots, parks and beaches                          | Community               |
-| 14  | Best places for shows and events in Jax                             | Food & fun              |
-| 15  | Jaguars game day: tailgates, bars and predictions                   | Sports                  |
-| 16  | Best beach or outdoor escape near Jax                               | Food & fun              |
+| #   | Title                                                                   | Category                |
+| --- | ----------------------------------------------------------------------- | ----------------------- |
+| 1   | Rent and the housing market: how are you holding up?                    | Prices & cost of living |
+| 2   | Your commute: how bad is it?                                            | Getting around          |
+| 3   | Corporate life in Jax: how do you feel about your job and company?      | Community               |
+| 4   | Road rage stories: what have you seen out there?                        | Getting around          |
+| 5   | Craziest thing you've seen around town                                  | Other                   |
+| 6   | How safe do you feel in your neighborhood?                              | Safety                  |
+| 7   | Homelessness in Jax: are the current programs working?                  | Community               |
+| 8   | If you could change one thing about Jacksonville, what would it be?     | City & politics         |
+| 9   | Recent city changes you don't like                                      | City & politics         |
+| 10  | Are you happy with JEA's recent decisions?                              | City & politics         |
+| 11  | Best bar in Jax, and why?                                               | Food & fun              |
+| 12  | Most underrated local restaurant                                        | Food & fun              |
+| 13  | Best dog-friendly spots, parks and beaches                              | Community               |
+| 14  | Best places for shows and events in Jax                                 | Food & fun              |
+| 15  | Jaguars game day: tailgates, bars and predictions                       | Sports                  |
+| 16  | Best beach or outdoor escape near Jax                                   | Food & fun              |
+| 17  | Best places in Jax for kids (and their parents)                         | Community               |
+| 18  | College in Jax: how do you feel about your school and your major?       | Community               |
+| 19  | Parents: how do you feel about your kid's school and the school system? | City & politics         |
 
 Watch #4, #6 and #7 closely in the first weeks: they're the likeliest to draw posts that name
 people or punch down.
