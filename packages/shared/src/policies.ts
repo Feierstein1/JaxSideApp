@@ -146,7 +146,7 @@ export const POLICIES: Record<PolicyKey, Policy> = {
   guidelines: {
     key: 'guidelines',
     title: 'Community Guidelines',
-    updated: UPDATED,
+    updated: '2026-12-03', // D282: Child safety section (Google Play child safety standards)
     sections: [
       CHANGES,
       {
@@ -156,6 +156,10 @@ export const POLICIES: Record<PolicyKey, Policy> = {
       {
         heading: 'Not allowed',
         body: '• Threats, or encouraging violence\n• Harassment, stalking, or targeting someone\n• Sharing someone’s private information (doxxing)\n• Sexual content involving minors, or intimate images shared without consent\n• Hate based on who someone is\n• Spam, scams, impersonation, or malicious links\n• Faking your location or getting around a ban\n• Anything else that is clearly illegal',
+      },
+      {
+        heading: 'Child safety',
+        body: 'JaxSide has zero tolerance for child sexual abuse and exploitation (CSAE), including sexual content involving minors, grooming, sextortion, and any attempt to contact a minor for sexual purposes. JaxSide is for adults only. We remove this content, permanently ban the accounts involved, preserve evidence as the law requires, and report it to the National Center for Missing & Exploited Children (NCMEC) and law enforcement. Report it in the app or email support@jaxside.com.',
       },
       {
         heading: 'Posts in the right place',
