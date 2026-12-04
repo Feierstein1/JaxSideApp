@@ -206,6 +206,11 @@ Company and accounts (details in `docs/LLC_PROCESS.md`):
       to TestFlight 2026-11-30 (EAS made an App Store Connect API key, ID F78M686AP6, Admin role,
       for uploads; revoke in App Store Connect → Users and Access → Integrations if ever needed).
       Not yet submitted for review
+- [x] Google Play review (2026-12-03/04): managed publishing can't be turned on for a brand-new app,
+      so the first review went through **Closed testing - Alpha** (build 27, testers: "Me" list),
+      approved and published 2026-12-04 (testers only). Managed publishing then **on**. Production
+      release 27 (1.0.0), US only, **sent for review 2026-12-04**; when approved it waits as "Ready
+      to publish": **publish only on launch day**, after the final wipe and fresh keys.
 - [x] Google Play Console, organization ($25 once): account `JaxSide LLC`, ID
       5262362696067233378 (app JaxSide: 4974113675587897510; App content page
       `play.google.com/console/u/0/developers/5262362696067233378/app/4974113675587897510/app-content/overview`),
