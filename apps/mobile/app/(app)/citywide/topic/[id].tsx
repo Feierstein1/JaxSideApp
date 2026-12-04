@@ -1,11 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   DARK,
   TOPIC_CATEGORIES,
-  type FeedSort,
+  type HomeSort,
+  type PostTypeFilter,
   type ReportTarget,
   type TopicView,
 } from '@jax/shared';
@@ -14,6 +15,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { useGuest } from '@/auth/guest';
 import { showAlert } from '@/dialog';
 import { PostList } from '@/discussion/PostList';
+import { PostTypeTabs } from '@/discussion/PostTypeTabs';
+import { SortButton } from '@/discussion/SortButton';
 import { AdminTag } from '@/profile/AdminTag';
 import { ReportSheet } from '@/report/ReportSheet';
 import {
@@ -25,7 +28,7 @@ import {
 } from '@/topics/api';
 import { Text } from '@/text';
 import { SPACE, TYPE } from '@/tokens';
-import { Banner, Button, FloatingButton, IconButton, Segmented, openMenu } from '@/ui';
+import { Banner, Button, FloatingButton, IconButton, SearchField, openMenu } from '@/ui';
 
 /**
  * D125 / D133: one topic (city, or near me): its title and description, Follow and a menu
@@ -35,7 +38,15 @@ export default function TopicScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state } = useAuth();
   const { isGuest, promptAccount } = useGuest();
-  const [sort, setSort] = useState<FeedSort>('new');
+  // D284: Home's sorts, type tabs and search, for this topic's posts only.
+  const [sort, setSort] = useState<HomeSort>('new');
+  const [type, setType] = useState<PostTypeFilter>('all');
+  const [typed, setTyped] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setQ(typed.trim().length >= 2 ? typed.trim() : ''), 400);
+    return () => clearTimeout(t);
+  }, [typed]);
   const [topic, setTopic] = useState<TopicView | null>(null);
   const [reporting, setReporting] = useState<ReportTarget>();
   const [followBusy, setFollowBusy] = useState(false);
@@ -91,11 +102,11 @@ export default function TopicScreen() {
 
   const load = useCallback(
     async (cursor?: string) => {
-      const page = await fetchTopicPosts(id, sort, cursor);
+      const page = await fetchTopicPosts(id, sort, cursor, type, q || undefined);
       if (!cursor) setTopic(page.topic);
       return page;
     },
-    [id, sort],
+    [id, sort, type, q],
   );
   const verified = state.status === 'signedIn' && state.user.emailVerified;
   const open = topic?.status === 'open';
@@ -232,14 +243,21 @@ export default function TopicScreen() {
           This topic is closed. You can still read it.
         </Banner>
       ) : null}
-      <Segmented
-        options={[
-          { key: 'new', label: 'Latest', icon: 'time-outline' },
-          { key: 'top', label: 'Top', icon: 'trending-up' },
-        ]}
-        value={sort}
-        onChange={(v) => setSort(v as FeedSort)}
-      />
+      {/* D284: search, sort and post type, like Home (the list keeps its header while reloading). */}
+      <View style={{ gap: 5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <SearchField
+            label="Search this topic"
+            placeholder="Search this topic or @username"
+            value={typed}
+            onChangeText={setTyped}
+            maxLength={50}
+            compact
+          />
+          <SortButton value={sort} onChange={setSort} />
+        </View>
+        <PostTypeTabs value={type} onChange={setType} />
+      </View>
     </View>
   );
 
@@ -247,20 +265,32 @@ export default function TopicScreen() {
     <View style={{ flex: 1, backgroundColor: DARK.page }}>
       <PostList
         load={load}
-        reloadKey={`${id}:${sort}`}
-        adContext={{ kind: 'topic', id }} // D206
+        reloadKey={`${id}:${sort}:${type}:${q}`}
+        adContext={q ? undefined : { kind: 'topic', id }} // D206; none in search results
         onOpen={(p) => router.push(`/citywide/post/${p.id}`)}
         header={header}
-        emptyIcon="chatbubbles-outline"
-        emptyTitle="No posts in this topic yet"
-        emptyBody={
-          open
-            ? topic?.scope === 'local'
-              ? 'Start the conversation. People within half a mile can join.'
-              : 'Start the conversation. Everyone in Jacksonville can join.'
-            : 'Nothing was posted.'
+        emptyIcon={q ? 'search-outline' : type === 'voice' ? 'mic-outline' : 'chatbubbles-outline'}
+        emptyTitle={
+          q
+            ? `No posts in this topic match “${q}”`
+            : type !== 'all'
+              ? `No ${type} posts in this topic yet`
+              : 'No posts in this topic yet'
         }
-        emptyAction={open ? { label: 'Write the first post', onPress: compose } : undefined}
+        emptyBody={
+          q
+            ? 'Try different words, or a @username.'
+            : open
+              ? topic?.scope === 'local'
+                ? 'Start the conversation. People within half a mile can join.'
+                : 'Start the conversation. Everyone in Jacksonville can join.'
+              : 'Nothing was posted.'
+        }
+        emptyAction={
+          open && !q && type === 'all'
+            ? { label: 'Write the first post', onPress: compose }
+            : undefined
+        }
         fab={
           open ? (
             <FloatingButton title="Add Post" label="Post in this topic" onPress={compose} />

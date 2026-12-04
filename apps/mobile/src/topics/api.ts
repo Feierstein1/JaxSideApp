@@ -1,6 +1,6 @@
 import type {
   CreateTopicRequest,
-  FeedSort,
+  HomeSort,
   PostTypeFilter,
   TopicListRequest,
   TopicPage,
@@ -16,12 +16,16 @@ import { getFreshReading } from '@/location/device';
 export const fetchTopics = () =>
   api.get<{ open: TopicView[]; closed: TopicView[] }>('/api/v1/topics');
 
-/** A topic's posts (citywide; the reading only proves you're in Duval). */
+/**
+ * A topic's posts (citywide; the reading only proves you're in Duval). D284: Home's sorts,
+ * type filter and search (words or @username).
+ */
 export async function fetchTopicPosts(
   id: string,
-  sort: FeedSort,
+  sort: HomeSort,
   cursor?: string,
   type: PostTypeFilter = 'all',
+  q?: string,
 ) {
   const reading = await getFreshReading();
   return api.post<PostPage & { topic: TopicView }>(`/api/v1/topics/${id}/posts/list`, {
@@ -29,6 +33,7 @@ export async function fetchTopicPosts(
     sort,
     ...(cursor ? { cursor } : {}),
     ...(type !== 'all' ? { type } : {}),
+    ...(q ? { q } : {}),
   });
 }
 

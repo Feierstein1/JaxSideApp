@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { DARK, type HomeSort, type PostTypeFilter } from '@jax/shared';
 import { Text } from '@/text';
@@ -14,34 +13,12 @@ import { ComingUpBar } from '@/events/ComingUp';
 import { getFreshReading, noteListLoad, useReloadWhenMoved } from '@/location/device';
 import { PostList } from '@/discussion/PostList';
 import { PostTypeTabs } from '@/discussion/PostTypeTabs';
+import { SortButton } from '@/discussion/SortButton';
 import { StepEdge } from '@/deco';
 import { HomeSlot } from '@/home/HomeSlot';
 import { refreshLimiter } from '@/refresh-limit';
 import { Banner, FloatingButton, RefreshButton, SearchField, SectionTitle } from '@/ui';
-import { showAlert, showMenu } from '@/dialog';
-
-/** D270: the filter button's choices. */
-const SORT_LABELS: Record<HomeSort, string> = {
-  new: 'Newest first',
-  old: 'Oldest first',
-  top: 'Most up-votes',
-  down: 'Most down-votes',
-  comments: 'Most comments',
-};
-const SORT_ICONS: Record<
-  HomeSort,
-  | 'time-outline'
-  | 'hourglass-outline'
-  | 'arrow-up-circle-outline'
-  | 'arrow-down-circle-outline'
-  | 'chatbubble-outline'
-> = {
-  new: 'time-outline',
-  old: 'hourglass-outline',
-  top: 'arrow-up-circle-outline',
-  down: 'arrow-down-circle-outline',
-  comments: 'chatbubble-outline',
-};
+import { showAlert } from '@/dialog';
 
 /** P3.11: the default landing screen, the feed for the area around you. */
 export default function HomeFeed() {
@@ -188,36 +165,7 @@ export default function HomeFeed() {
             compact
           />
           {/* D270: order the feed: newest, oldest, most up-voted, most down-voted, most comments. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Sort posts, now ${SORT_LABELS[sort]}`}
-            onPress={() =>
-              showMenu(
-                'Sort posts',
-                (Object.keys(SORT_LABELS) as HomeSort[]).map((s) => ({
-                  label: SORT_LABELS[s],
-                  icon: s === sort ? 'checkmark' : SORT_ICONS[s],
-                  onPress: () => setSort(s),
-                })),
-              )
-            }
-            hitSlop={6}
-            style={({ pressed }) => ({
-              width: 38,
-              height: 38,
-              borderRadius: 10,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: sort === 'new' ? DARK.raised : DARK.accent,
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <Ionicons
-              name="filter"
-              size={18}
-              color={sort === 'new' ? DARK.accent : DARK.onAccent}
-            />
-          </Pressable>
+          <SortButton value={sort} onChange={setSort} />
         </View>
         <PostTypeTabs value={type} onChange={setType} />
       </View>

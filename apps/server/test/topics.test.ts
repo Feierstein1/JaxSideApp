@@ -162,6 +162,69 @@ describe('posting in a topic', () => {
   });
 });
 
+describe('D284: sorting, filtering and searching a topic', () => {
+  it('sorts by newest, oldest, most up-voted, most down-voted and most comments, and searches', async () => {
+    // One author each (posting is rate-limited per person).
+    const third = await person('topic_third');
+    const voter = await person('topic_voter');
+    const ids: string[] = [];
+    for (const [who, body] of [
+      [me, 'Rent went up again'],
+      [far, 'I-95 at rush hour'],
+      [third, 'Rent in Riverside'],
+    ] as const) {
+      const r = await postIn(who.token, topicId, DOWNTOWN, body);
+      expect(r.status).toBe(201);
+      ids.push(r.body.post.id as string);
+    }
+    const [rent, commute, riverside] = ids as [string, string, string];
+    const vote = (id: string, value: number) =>
+      call(votePUT as H, 'PUT', {
+        token: far.token,
+        id,
+        body: { reading: reading(), value },
+      });
+    expect((await vote(commute, 1)).status).toBe(200);
+    expect((await vote(riverside, -1)).status).toBe(200);
+    const comment = await call(commentPOST as H, 'POST', {
+      token: voter.token,
+      id: rent,
+      body: { reading: reading(), body: 'Same here' },
+    });
+    expect(comment.status).toBe(201);
+
+    const list = async (body: Record<string, unknown>) => {
+      const r = await call(topicListPOST as H, 'POST', {
+        token: voter.token,
+        id: topicId,
+        body: { reading: reading(), ...body },
+      });
+      expect(r.status).toBe(200);
+      return (r.body.posts as { id: string }[]).map((p) => p.id);
+    };
+    expect(await list({ sort: 'new' })).toEqual([riverside, commute, rent]);
+    expect(await list({ sort: 'old' })).toEqual([rent, commute, riverside]);
+    expect((await list({ sort: 'top' }))[0]).toBe(commute);
+    expect((await list({ sort: 'down' }))[0]).toBe(riverside);
+    expect((await list({ sort: 'comments' }))[0]).toBe(rent);
+    // Words in the post, with any sort and type; "@name" matches the author.
+    expect(await list({ q: 'rent' })).toEqual([riverside, rent]);
+    expect(await list({ q: 'rent', sort: 'old', type: 'text' })).toEqual([rent, riverside]);
+    expect(await list({ q: 'rent', type: 'video' })).toEqual([]);
+    expect(await list({ q: '@topic_me' })).toEqual([rent]);
+    expect(await list({ q: 'nothing like this' })).toEqual([]);
+    // Bad values are refused.
+    for (const bad of [{ sort: 'random' }, { q: 'x' }, { type: 'gif' }]) {
+      const r = await call(topicListPOST as H, 'POST', {
+        token: voter.token,
+        id: topicId,
+        body: { reading: reading(), ...bad },
+      });
+      expect(r.status).toBe(400);
+    }
+  });
+});
+
 describe('suggestions', () => {
   let admin: Record<string, string>;
   beforeEach(async () => {

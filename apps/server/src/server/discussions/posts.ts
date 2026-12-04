@@ -9,7 +9,6 @@ import {
 import {
   milesToMeters,
   type DiscussionKind,
-  type FeedSort,
   type HomeSort,
   type MedalBadge,
   type PostTypeFilter,
@@ -290,31 +289,48 @@ export async function listFeed(opts: {
   return { ...result, total: count?.n ?? result.posts.length };
 }
 
-/** D125: a citywide topic's posts, newest or top (no radius; access checked by the caller). */
+/**
+ * D125: a citywide topic's posts (no radius; access checked by the caller). D284: Home's
+ * sorts, type filter and search, but the vote and comment sorts cover the whole topic.
+ */
 export async function listTopicPosts(opts: {
   viewerId: string;
   topicId: string;
-  sort: FeedSort;
+  sort: HomeSort;
   cursor?: string;
   type?: PostTypeFilter;
+  q?: string;
 }) {
   const size = await getConfig('feed.pageSize');
   const c = decodeCursor(opts.cursor);
   const base = Prisma.sql`${selectPosts('general', opts.viewerId)}
     WHERE p.status = 'VISIBLE' AND p."topicId" = ${opts.topicId}::uuid
-      ${notBlocked(opts.viewerId, Prisma.sql`p."authorId"`)} ${typeFilter('general', opts.type)}`;
-  if (opts.sort === 'top') {
+      ${notBlocked(opts.viewerId, Prisma.sql`p."authorId"`)} ${typeFilter('general', opts.type)}
+      ${searchFilter(opts.q)}`;
+  if (opts.sort === 'top' || opts.sort === 'down' || opts.sort === 'comments') {
     const offset = c && 'o' in c ? c.o : 0;
+    const order =
+      opts.sort === 'top'
+        ? Prisma.sql`p.score DESC`
+        : opts.sort === 'down'
+          ? Prisma.sql`p."downCount" DESC`
+          : Prisma.sql`p."commentCount" DESC`;
     const rows = await db.$queryRaw<PostRow[]>`${base}
-      ORDER BY p.score DESC, p."createdAt" DESC, p.id DESC LIMIT ${size + 1} OFFSET ${offset}`;
+      ORDER BY ${order}, p."createdAt" DESC, p.id DESC LIMIT ${size + 1} OFFSET ${offset}`;
     return page(rows, size, 'general', opts.viewerId, () => encodeCursor({ o: offset + size }));
   }
+  const oldest = opts.sort === 'old';
   const after =
     c && 't' in c
-      ? Prisma.sql`AND (p."createdAt", p.id) < (${new Date(c.t)}::timestamptz, ${c.id}::uuid)`
+      ? oldest
+        ? Prisma.sql`AND (p."createdAt", p.id) > (${new Date(c.t)}::timestamptz, ${c.id}::uuid)`
+        : Prisma.sql`AND (p."createdAt", p.id) < (${new Date(c.t)}::timestamptz, ${c.id}::uuid)`
       : Prisma.empty;
-  const rows = await db.$queryRaw<PostRow[]>`${base} ${after}
-    ORDER BY p."createdAt" DESC, p.id DESC LIMIT ${size + 1}`;
+  const rows = oldest
+    ? await db.$queryRaw<PostRow[]>`${base} ${after}
+        ORDER BY p."createdAt" ASC, p.id ASC LIMIT ${size + 1}`
+    : await db.$queryRaw<PostRow[]>`${base} ${after}
+        ORDER BY p."createdAt" DESC, p.id DESC LIMIT ${size + 1}`;
   return page(rows, size, 'general', opts.viewerId, (l) =>
     encodeCursor({ t: l.createdAt.toISOString(), id: l.id }),
   );

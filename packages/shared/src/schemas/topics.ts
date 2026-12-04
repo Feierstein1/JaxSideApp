@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { locationReadingSchema } from './location';
+import { HOME_SORTS, POST_TYPE_FILTERS } from './discussion';
 import { POLL_TOPICS, type PollTopic } from './polls';
 
 /*
@@ -72,12 +73,16 @@ export const suggestTopicSchema = z.strictObject({
 });
 export type SuggestTopicRequest = z.infer<typeof suggestTopicSchema>;
 
-/** A topic's posts, citywide (the reading only proves you're inside Duval). */
+/**
+ * A topic's posts, citywide (the reading only proves you're inside Duval). D284: the same
+ * sorts, type filter and search as Home (D270, D75, D74), over the whole topic.
+ */
 export const topicPostsSchema = z.strictObject({
   reading: locationReadingSchema,
   cursor: z.string().max(200).optional(),
-  sort: z.enum(['new', 'top']).default('new'),
-  type: z.enum(['all', 'text', 'media', 'voice', 'video']).default('all'),
+  sort: z.enum(HOME_SORTS).default('new'),
+  type: z.enum(POST_TYPE_FILTERS).default('all'),
+  q: z.string().trim().min(2).max(50).optional(),
 });
 
 /** Admin: create a topic, or change one. */

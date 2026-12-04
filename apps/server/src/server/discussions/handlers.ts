@@ -250,6 +250,7 @@ export async function topicPosts(req: Request, ctx: IdCtx) {
     sort: input.sort,
     cursor: input.cursor,
     type: input.type,
+    q: input.q,
   });
   return NextResponse.json({ ...page, topic });
 }
