@@ -7,6 +7,7 @@ import { deleteMessagesFrom } from '../social/messages';
 import { normalizeUsername } from '@jax/shared';
 import type { Prisma, User } from '@/generated/prisma/client';
 import { getConfig } from '../config';
+import { assertEmailNotDisposable } from './disposable-email';
 import {
   userEmailOrNull,
   emailIndex,
@@ -145,6 +146,7 @@ export async function startEmailChange(
 ) {
   const now = ctx.now ?? new Date();
   await assertPassword(user, password, now);
+  assertEmailNotDisposable(newEmail); // D282
   const index = emailIndex(newEmail);
   if (index === user.emailIndex) {
     throw new ApiError(400, 'SAME_EMAIL', 'That is already your email address');

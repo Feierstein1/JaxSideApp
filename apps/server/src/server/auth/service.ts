@@ -16,6 +16,7 @@ import { getConfig } from '../config';
 import { db } from '../db';
 import { getEnv } from '../env';
 import { ApiError } from '../http';
+import { assertEmailNotDisposable } from './disposable-email';
 import { screenText } from '../moderation/screening';
 import { sendSafely } from '../mail/mailer';
 import { passwordResetEmail, registrationAttemptEmail, verificationEmail } from '../mail/templates';
@@ -242,6 +243,7 @@ export async function register(input: RegisterRequest, ctx: RequestContext) {
   // The birth year is used here and never stored (D36).
   const ageCutoffYear = await assertAgeEligible(input.birthYear, now);
 
+  assertEmailNotDisposable(input.email); // D282
   await screenText(input.username, 'username'); // P5.4
   const usernameNormalized = normalizeUsername(input.username);
   if (await db.user.findUnique({ where: { usernameNormalized }, select: { id: true } })) {
