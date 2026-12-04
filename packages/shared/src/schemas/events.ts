@@ -484,4 +484,12 @@ export const eventFeedSchema = z.strictObject({
   category: z.enum(categoryKeys),
   setting: z.enum(settingKeys),
   free: z.boolean(),
+  /** D290: save it and read it again every day. */
+  repeatDaily: z.boolean().default(false),
+  /** D290: approve new events with no problems and no look-alike without waiting for you. */
+  autoApprove: z.boolean().default(false),
+});
+
+export const eventFeedActionSchema = z.strictObject({
+  action: z.enum(['run', 'enable', 'disable', 'autoApproveOn', 'autoApproveOff', 'delete']),
 });

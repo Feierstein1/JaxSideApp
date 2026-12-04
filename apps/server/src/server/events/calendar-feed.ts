@@ -1,8 +1,11 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { addDays, localDate, localTime, type EventCategory } from '@jax/shared';
+import type { EventFeed } from '@/generated/prisma/client';
+import { db } from '../db';
 import { ApiError } from '../http';
-import { stageEvents, type StagedRow, type StageResult } from './import';
+import { logger } from '../logger';
+import { approveAllClean, stageEvents, type StagedRow, type StageResult } from './import';
 
 /*
  * D289: public calendars. Cities, libraries, parks and venues publish their events as an
@@ -205,3 +208,80 @@ export async function importFeed(batch: string, url: string, o: FeedOptions): Pr
   }
   return stageEvents(batch, rows, notes);
 }
+
+// ───────────────────────────── D290: saved feeds, read every day ─────────────────────────────
+
+/** Runs in a row that failed before a feed turns itself off. */
+export const FEED_MAX_FAILURES = 5;
+/** A feed is read again once this many hours have passed. */
+export const FEED_REFRESH_HOURS = 20;
+/** Clean events one feed may approve by itself in one run. */
+const AUTO_APPROVE_PER_RUN = 120;
+
+/** Reads one saved feed now. Never throws: the result is kept on the feed for the admin. */
+export async function refreshFeed(feed: EventFeed, now = new Date()) {
+  try {
+    const result = await importFeed(feed.name, feed.url, {
+      sourceName: feed.sourceName,
+      sourceUrl: feed.sourceUrl,
+      category: feed.category as EventCategory,
+      free: feed.free,
+      setting: feed.setting as 'indoor' | 'outdoor' | 'mixed',
+    });
+    let approved = 0;
+    if (feed.autoApprove) {
+      for (let done = 0; done < AUTO_APPROVE_PER_RUN;) {
+        const r = await approveAllClean(feed.createdById, feed.name);
+        approved += r.approved;
+        done += r.approved + r.failed;
+        if (r.approved + r.failed === 0 || r.approved === 0) break;
+      }
+    }
+    await db.eventFeed.update({
+      where: { id: feed.id },
+      data: { lastRunAt: now, lastAdded: result.added, lastError: null, failures: 0 },
+    });
+    return { added: result.added, approved, error: null as string | null };
+  } catch (e) {
+    const message = (e instanceof ApiError ? e.message : 'Couldn’t read the feed').slice(0, 300);
+    // "No upcoming events" is a quiet calendar, not a broken feed.
+    const quiet = e instanceof ApiError && e.code === 'NO_EVENTS';
+    const failures = quiet ? 0 : feed.failures + 1;
+    await db.eventFeed.update({
+      where: { id: feed.id },
+      data: {
+        lastRunAt: now,
+        lastAdded: 0,
+        lastError: message,
+        failures,
+        enabled: failures >= FEED_MAX_FAILURES ? false : feed.enabled,
+      },
+    });
+    logger.warn({ feed: feed.id, message }, 'event feed failed');
+    return { added: 0, approved: 0, error: message };
+  }
+}
+
+/** The daily job: reads every turned-on feed that hasn't been read in the last day. */
+export async function refreshDueFeeds(now = new Date()) {
+  const due = await db.eventFeed.findMany({
+    where: {
+      enabled: true,
+      OR: [
+        { lastRunAt: null },
+        { lastRunAt: { lt: new Date(now.getTime() - FEED_REFRESH_HOURS * 3_600_000) } },
+      ],
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  const out = { feeds: due.length, added: 0, approved: 0, failed: 0 };
+  for (const feed of due) {
+    const r = await refreshFeed(feed, now);
+    out.added += r.added;
+    out.approved += r.approved;
+    if (r.error) out.failed++;
+  }
+  return out;
+}
+
+export const listFeeds = () => db.eventFeed.findMany({ orderBy: { createdAt: 'asc' } });

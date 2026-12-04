@@ -3239,3 +3239,26 @@ model EventImport {
 
   @@index([status, batch])
 }
+
+/// D290: a public calendar feed (.ics) JaxSide reads again every day. New events go to the
+/// import review list (or are approved at once when `autoApprove` is on and they're clean).
+model EventFeed {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  name          String    @db.VarChar(100)
+  url           String    @unique @db.VarChar(500)
+  sourceName    String    @db.VarChar(100)
+  sourceUrl     String?   @db.VarChar(500)
+  category      String    @db.VarChar(30)
+  setting       String    @db.VarChar(10)
+  free          Boolean
+  enabled       Boolean   @default(true)
+  autoApprove   Boolean   @default(false)
+  /// The admin it runs as (the events' creator when approved automatically).
+  createdById   String    @db.Uuid
+  lastRunAt     DateTime? @db.Timestamptz(3)
+  lastAdded     Int       @default(0)
+  lastError     String?   @db.VarChar(300)
+  /// Runs in a row that failed; five turn the feed off.
+  failures      Int       @default(0)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+}

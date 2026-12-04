@@ -975,6 +975,8 @@ export function FeedImport() {
     category: 'community',
     setting: 'mixed',
     free: true,
+    repeatDaily: false,
+    autoApprove: false,
   });
   const { busy, error, done, run } = useSubmit();
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -1048,6 +1050,22 @@ export function FeedImport() {
           <input type="checkbox" checked={f.free} onChange={(e) => set('free', e.target.checked)} />{' '}
           These events are free
         </label>
+        <label style={check}>
+          <input
+            type="checkbox"
+            checked={f.repeatDaily}
+            onChange={(e) => set('repeatDaily', e.target.checked)}
+          />{' '}
+          Read it again every day
+        </label>
+        <label style={check}>
+          <input
+            type="checkbox"
+            checked={f.autoApprove}
+            onChange={(e) => set('autoApprove', e.target.checked)}
+          />{' '}
+          Approve clean events by itself (saves the feed)
+        </label>
       </div>
       <div>
         <button
@@ -1056,6 +1074,66 @@ export function FeedImport() {
           onClick={go}
         >
           Read the feed
+        </button>
+      </div>
+      <Feedback error={error} done={done} />
+    </div>
+  );
+}
+
+/** D290: one saved feed: run it now, turn it on or off, let it approve clean events, delete it. */
+export function FeedControls({
+  id,
+  enabled,
+  autoApprove,
+}: {
+  id: string;
+  enabled: boolean;
+  autoApprove: boolean;
+}) {
+  const { busy, error, done, run } = useSubmit();
+  const act = (action: string) =>
+    run(async () => {
+      const r = await adminFetch<{ added?: number; approved?: number; error?: string | null }>(
+        `/api/v1/admin/event-imports/feeds/${id}`,
+        { method: 'POST', body: { action } },
+      );
+      setTimeout(() => window.location.reload(), action === 'run' ? 1500 : 0);
+      return action === 'run'
+        ? r.error
+          ? `Failed: ${r.error}`
+          : `${r.added ?? 0} new, ${r.approved ?? 0} approved.`
+        : undefined;
+    });
+  return (
+    <div style={{ minWidth: 200 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button style={ui.button} disabled={busy} onClick={() => act('run')}>
+          Read now
+        </button>
+        <button
+          style={ui.buttonSecondary}
+          disabled={busy}
+          onClick={() => act(enabled ? 'disable' : 'enable')}
+        >
+          {enabled ? 'Turn off' : 'Turn on'}
+        </button>
+        <button
+          style={ui.buttonSecondary}
+          disabled={busy}
+          onClick={() => act(autoApprove ? 'autoApproveOff' : 'autoApproveOn')}
+        >
+          {autoApprove ? 'Stop auto-approving' : 'Auto-approve clean'}
+        </button>
+        <button
+          style={ui.buttonDanger}
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm('Delete this saved feed? Events already listed stay.'))
+              void act('delete');
+          }}
+        >
+          Delete
         </button>
       </div>
       <Feedback error={error} done={done} />

@@ -1,8 +1,15 @@
+import { listFeeds } from '@/server/events/calendar-feed';
 import { listImports } from '@/server/events/import';
 import { ui } from '../../admin-ui';
-import { FeedImport, ImportApproveAll, ImportDecision, ImportUpload } from '../../event-forms';
+import {
+  FeedControls,
+  FeedImport,
+  ImportApproveAll,
+  ImportDecision,
+  ImportUpload,
+} from '../../event-forms';
 import { requireAdminPage } from '../../require-admin-page';
-import { Pill, Table, td } from '../admin-table';
+import { Pill, Table, td, when } from '../admin-table';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +20,7 @@ export const dynamic = 'force-dynamic';
 export default async function EventImportPage() {
   await requireAdminPage();
   const { total, rows } = await listImports('PENDING');
+  const feeds = await listFeeds();
   const clean = rows.filter((r) => r.problems.length === 0 && !r.similarTo).length;
   return (
     <>
@@ -26,6 +34,42 @@ export default async function EventImportPage() {
         original listing” link shows on free events only.
       </p>
       <FeedImport />
+      {feeds.length ? (
+        <>
+          <h2>Saved feeds ({feeds.length})</h2>
+          <p style={ui.muted}>
+            Read again every morning (about 5:30). Five failed days in a row turn a feed off.
+          </p>
+          <Table head={['Feed', 'Last read', 'Status', '']}>
+            {feeds.map((f) => (
+              <tr key={f.id}>
+                <td style={td}>
+                  <strong>{f.name}</strong>
+                  <div style={ui.muted}>
+                    {f.sourceName} · {f.free ? 'free' : 'paid'}
+                  </div>
+                </td>
+                <td style={td}>
+                  {f.lastRunAt ? when(f.lastRunAt.toISOString()) : 'not yet'}
+                  <div style={ui.muted}>{f.lastAdded} new</div>
+                </td>
+                <td style={td}>
+                  <Pill tone={f.enabled ? 'ok' : 'muted'}>{f.enabled ? 'On' : 'Off'}</Pill>
+                  {f.autoApprove ? <Pill tone="muted">Auto-approves clean</Pill> : null}
+                  {f.lastError ? (
+                    <div>
+                      <Pill tone="alert">Problem</Pill> {f.lastError}
+                    </div>
+                  ) : null}
+                </td>
+                <td style={td}>
+                  <FeedControls id={f.id} enabled={f.enabled} autoApprove={f.autoApprove} />
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </>
+      ) : null}
       <ImportUpload />
       <h2>Waiting for you ({total})</h2>
       {total === 0 ? (

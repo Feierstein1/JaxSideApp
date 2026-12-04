@@ -12,3 +12,5 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 5-55/10 * * * * ubuntu /opt/jaxside/health.sh >> /opt/jaxside/health.log 2>&1; cd /opt/jaxside && docker compose exec -T app npm run jobs:health >> /opt/jaxside/health.log 2>&1
 # The S3 sizes once a day, after the backup (3:15).
 45 3 * * * ubuntu /opt/jaxside/health.sh --s3 >> /opt/jaxside/health.log 2>&1
+# D290: saved event calendar feeds, read again at 5:30 am (new events join the Event import list).
+30 5 * * * ubuntu cd /opt/jaxside && docker compose exec -T app npm run jobs:feeds >> /opt/jaxside/jobs.log 2>&1
