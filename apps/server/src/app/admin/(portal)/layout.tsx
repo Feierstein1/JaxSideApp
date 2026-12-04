@@ -41,6 +41,14 @@ const NAV: NavGroup[] = [
     ],
   },
   {
+    title: 'Events',
+    links: [
+      { href: '/admin/events', label: 'Events' },
+      // D283: lists of events JaxSide adds from public information, for review.
+      { href: '/admin/event-import', label: 'Event import' },
+    ],
+  },
+  {
     title: 'Community',
     links: [
       { href: '/admin/messages', label: 'Messages' },
@@ -48,7 +56,6 @@ const NAV: NavGroup[] = [
       { href: '/admin/polls', label: 'Polls' },
       { href: '/admin/giveaways', label: 'Giveaways' },
       { href: '/admin/topics', label: 'Topics' },
-      { href: '/admin/events', label: 'Events' },
       { href: '/admin/stats', label: 'Area stats' },
     ],
   },

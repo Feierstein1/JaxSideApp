@@ -201,6 +201,23 @@ export default function EventScreen() {
                 .join('\n')}
             />
           ) : null}
+          {e.listedBy ? (
+            <Row
+              icon="information-circle-outline"
+              text={`Listed by JaxSide · Source: ${e.listedBy.source}`}
+            />
+          ) : null}
+          {e.listedBy?.url ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`Open ${e.listedBy.source}'s listing`}
+              onPress={() => openOutsideLink(e.listedBy!.url!, () => undefined)}
+            >
+              <Text style={[TYPE.callout, { color: DARK.accent, marginLeft: 26 }]}>
+                See the original listing
+              </Text>
+            </Pressable>
+          ) : null}
           {e.venueConfirmedBy && !e.hostedAt ? (
             <Row icon="checkmark-circle-outline" text={`Confirmed by ${e.venueConfirmedBy}`} />
           ) : null}
@@ -262,7 +279,12 @@ function Row({
   icon,
   text,
 }: {
-  icon: 'time-outline' | 'location-outline' | 'navigate-outline' | 'checkmark-circle-outline';
+  icon:
+    | 'time-outline'
+    | 'location-outline'
+    | 'navigate-outline'
+    | 'checkmark-circle-outline'
+    | 'information-circle-outline';
   text: string;
 }) {
   return (

@@ -358,6 +358,8 @@ export async function eventDetail(
         linkUrl: true,
         linkLabel: true,
         businessAccountId: true,
+        sourceName: true,
+        sourceUrl: true,
       },
     }),
     db.eventSession.findMany({
@@ -397,6 +399,7 @@ export async function eventDetail(
     })),
     followerCount: followers >= min ? followers : null,
     link: await eventLink(event, now),
+    listedBy: event.sourceName ? { source: event.sourceName, url: event.sourceUrl } : null,
   };
 }
 

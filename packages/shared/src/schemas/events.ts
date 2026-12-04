@@ -384,6 +384,11 @@ export interface EventDetail extends EventCard {
   followerCount: number | null;
   /** D236: the host's link button, while its plan allows links (`ads.links`). */
   link: { url: string; label: string } | null;
+  /**
+   * D283: set when JaxSide listed the event itself from public information: shown as "Listed by
+   * JaxSide · Source: [name]" with the page it came from. Null on events organizers made.
+   */
+  listedBy: { source: string; url: string | null } | null;
 }
 
 /** Helpers for forms: a blank session to start from. */
@@ -453,3 +458,19 @@ export function hasAlarmPhrase(text: string): boolean {
   const words = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
   return EVENT_CHAT_ALARM_PHRASES.some((p) => words.includes(` ${p} `));
 }
+
+// ───────────────────────────── D283: admin event import ─────────────────────────────
+
+/** An uploaded list (CSV text) of events JaxSide lists from public information. */
+export const eventImportSchema = z.strictObject({
+  batch: text(2, 100),
+  csv: z.string().min(10).max(1_000_000),
+});
+
+export const eventImportDecisionSchema = z.strictObject({
+  decision: z.enum(['approve', 'reject']),
+});
+
+export const eventImportApproveAllSchema = z.strictObject({
+  batch: text(2, 100).optional(),
+});

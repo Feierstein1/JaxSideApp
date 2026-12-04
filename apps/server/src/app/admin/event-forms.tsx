@@ -841,3 +841,126 @@ export function ChangeDecision({
     </div>
   );
 }
+
+// ───────────────────────────── D283: event import ─────────────────────────────
+
+const IMPORT_TEMPLATE = [
+  'title,description,category,date,start,end,venue,address,free,price,setting,source_name,source_url,link_url,link_label,adults_only,family_friendly,latitude,longitude',
+  '"Free concert in the park","Live music on the lawn.",Music,2026-12-12,18:00,21:00,"Riverside Arts Market","715 Riverside Ave, Jacksonville, FL",yes,,outdoor,"City of Jacksonville",https://www.coj.net/events,,,no,yes,,',
+].join('\n');
+
+/** Upload a CSV list of events to review (nothing goes live until you approve it). */
+export function ImportUpload() {
+  const [batch, setBatch] = useState('');
+  const [csv, setCsv] = useState('');
+  const { busy, error, done, run } = useSubmit();
+  const upload = () =>
+    run(async () => {
+      const r = await adminFetch<{
+        added: number;
+        skippedAlreadyListed: number;
+        withProblems: number;
+        rowErrors: string[];
+      }>('/api/v1/admin/event-imports', { method: 'POST', body: { batch, csv } });
+      setTimeout(() => window.location.reload(), 1500);
+      return `${r.added} added to review (${r.withProblems} with problems), ${r.skippedAlreadyListed} already listed.${
+        r.rowErrors.length ? ` Skipped: ${r.rowErrors.slice(0, 5).join('; ')}` : ''
+      }`;
+    });
+  return (
+    <div style={{ ...ui.card, display: 'grid', gap: 10 }}>
+      <label style={ui.label}>
+        List name (who it's from, e.g. “Visit Jax Dec 2026”)
+        <input
+          style={ui.input}
+          value={batch}
+          maxLength={100}
+          onChange={(e) => setBatch(e.target.value)}
+        />
+      </label>
+      <label style={ui.label}>
+        Choose a .csv file (or paste it below)
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (f) setCsv(await f.text());
+          }}
+        />
+      </label>
+      <textarea
+        style={{ ...textarea, minHeight: 140, fontFamily: 'monospace' }}
+        value={csv}
+        aria-label="CSV text"
+        onChange={(e) => setCsv(e.target.value)}
+      />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          style={ui.button}
+          disabled={busy || batch.trim().length < 2 || csv.length < 10}
+          onClick={upload}
+        >
+          Add to review
+        </button>
+        <a
+          style={ui.buttonSecondary as CSSProperties}
+          download="jaxside-event-import-template.csv"
+          href={`data:text/csv;charset=utf-8,${encodeURIComponent(IMPORT_TEMPLATE)}`}
+        >
+          Download the template
+        </a>
+      </div>
+      <Feedback error={error} done={done} />
+    </div>
+  );
+}
+
+/** Approve or turn down one listed event. */
+export function ImportDecision({ id, blocked }: { id: string; blocked: boolean }) {
+  const { busy, error, done, run } = useSubmit();
+  const decide = (decision: 'approve' | 'reject') =>
+    run(async () => {
+      await adminFetch(`/api/v1/admin/event-imports/${id}`, { method: 'POST', body: { decision } });
+      window.location.reload();
+    });
+  return (
+    <div style={{ minWidth: 150 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button style={ui.button} disabled={busy || blocked} onClick={() => decide('approve')}>
+          Approve
+        </button>
+        <button style={ui.buttonSecondary} disabled={busy} onClick={() => decide('reject')}>
+          Turn down
+        </button>
+      </div>
+      <Feedback error={error} done={done} />
+    </div>
+  );
+}
+
+/** Approve the next batch of clean ones (no problems, no look-alike). */
+export function ImportApproveAll() {
+  const { busy, error, done, run } = useSubmit();
+  return (
+    <div>
+      <button
+        style={ui.button}
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            const r = await adminFetch<{ approved: number; failed: number; left: number }>(
+              '/api/v1/admin/event-imports/approve-all',
+              { method: 'POST', body: {} },
+            );
+            setTimeout(() => window.location.reload(), 1500);
+            return `Approved ${r.approved}${r.failed ? `, ${r.failed} couldn’t be saved (see the list)` : ''}. ${r.left} still waiting.`;
+          })
+        }
+      >
+        Approve the next 40 clean ones
+      </button>
+      <Feedback error={error} done={done} />
+    </div>
+  );
+}

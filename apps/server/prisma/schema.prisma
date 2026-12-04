@@ -2714,6 +2714,13 @@ model Event {
   tapMarks          EventTapMark[]
   /// D248: the host's boosts (Featured).
   boosts            Boost[]
+  /// D283: an event JaxSide listed itself from public information: who it came from (shown as
+  /// "Listed by JaxSide · Source: …") and the page it was found on. Null on organizers' events.
+  sourceName        String?           @db.VarChar(100)
+  sourceUrl         String?           @db.VarChar(500)
+  /// D283: a fingerprint of title + first date + venue, so the same event isn't imported twice.
+  importKey         String?           @unique @db.VarChar(64)
+  imports           EventImport[]
 
   @@index([status, lastEndsAt])
   @@index([placeId])
@@ -3201,4 +3208,34 @@ model BoostCredit {
 
   @@index([accountId, expiresAt])
   @@index([promoCodeId])
+}
+
+/// D283: where an imported row is in the admin's review.
+enum EventImportStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// D283: one event from an uploaded list (CSV), waiting for the admin to approve it. Nothing
+/// here is visible to anyone but admins; approving creates the real `Event`.
+model EventImport {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  batch       String            @db.VarChar(100)
+  status      EventImportStatus @default(PENDING)
+  /// The event as read from the list (title, sessions, venue, source, and so on).
+  data        Json
+  /// What's wrong with it, if anything (a row with problems can't be approved).
+  problems    Json              @default("[]")
+  /// A key like `Event.importKey`.
+  importKey   String            @unique @db.VarChar(64)
+  /// An existing event that looks like the same one (same title and day).
+  similarToId String?           @db.Uuid
+  eventId     String?           @db.Uuid
+  decidedById String?           @db.Uuid
+  decidedAt   DateTime?         @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  event       Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([status, batch])
 }

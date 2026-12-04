@@ -172,7 +172,13 @@ async function eventOr404(id: string) {
 }
 
 /** An admin adds an event: approved at once (the owner seeds the calendar). */
-export async function adminCreateEvent(adminId: string, input: EventInputParsed, now = new Date()) {
+export async function adminCreateEvent(
+  adminId: string,
+  input: EventInputParsed,
+  now = new Date(),
+  /** D283: set when JaxSide lists an event from public information (the credit shown). */
+  source?: { sourceName: string; sourceUrl: string | null; importKey: string },
+) {
   const where = await resolveWhere(input);
   await assertHostPlace(input);
   return db.$transaction(async (tx) => {
@@ -184,6 +190,7 @@ export async function adminCreateEvent(adminId: string, input: EventInputParsed,
         createdById: adminId,
         reviewedById: adminId,
         reviewedAt: now,
+        ...source,
       },
     });
     await syncSessions(tx, e.id, input.sessions);
