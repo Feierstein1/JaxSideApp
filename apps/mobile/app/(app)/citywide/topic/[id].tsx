@@ -15,7 +15,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { useGuest } from '@/auth/guest';
 import { showAlert } from '@/dialog';
 import { PostList } from '@/discussion/PostList';
-import { SortButton, TypeButton } from '@/discussion/SortButton';
+import { PostTypeTabs } from '@/discussion/PostTypeTabs';
+import { SortButton } from '@/discussion/SortButton';
 import { AdminTag } from '@/profile/AdminTag';
 import { ReportSheet } from '@/report/ReportSheet';
 import {
@@ -249,19 +250,21 @@ export default function TopicScreen() {
           This topic is closed. You can still read it.
         </Banner>
       ) : null}
-      {/* D284 / D285: search, post type and sort in one row (the list keeps its header while
-          reloading, so typing keeps focus). */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <SearchField
-          label="Search this topic"
-          placeholder="Search posts or @username"
-          value={typed}
-          onChangeText={setTyped}
-          maxLength={50}
-          compact
-        />
-        <TypeButton value={type} onChange={setType} />
-        <SortButton value={sort} onChange={setSort} />
+      {/* D284 / D285: search and sort in one row, then the type tabs as on Home and place
+          pages (the list keeps its header while reloading, so typing keeps focus). */}
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <SearchField
+            label="Search this topic"
+            placeholder="Search posts or @username"
+            value={typed}
+            onChangeText={setTyped}
+            maxLength={50}
+            compact
+          />
+          <SortButton value={sort} onChange={setSort} />
+        </View>
+        <PostTypeTabs value={type} onChange={setType} />
       </View>
     </View>
   );
