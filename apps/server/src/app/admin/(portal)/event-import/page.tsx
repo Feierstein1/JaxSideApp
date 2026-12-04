@@ -1,6 +1,6 @@
 import { listImports } from '@/server/events/import';
 import { ui } from '../../admin-ui';
-import { ImportApproveAll, ImportDecision, ImportUpload } from '../../event-forms';
+import { FeedImport, ImportApproveAll, ImportDecision, ImportUpload } from '../../event-forms';
 import { requireAdminPage } from '../../require-admin-page';
 import { Pill, Table, td } from '../admin-table';
 
@@ -22,8 +22,10 @@ export default async function EventImportPage() {
         (CSV). Each one waits here until you approve it; then it shows in the app as “Listed by
         JaxSide · Source: …” with a link to where it came from. Only use sources that allow it, put
         in your own short description (don’t paste theirs), and no copied pictures. Facts (title,
-        date, time, place, price) are fine.
+        date, time, place, price) are fine. JaxSide never posts a ticket or sales link: the “See the
+        original listing” link shows on free events only.
       </p>
+      <FeedImport />
       <ImportUpload />
       <h2>Waiting for you ({total})</h2>
       {total === 0 ? (

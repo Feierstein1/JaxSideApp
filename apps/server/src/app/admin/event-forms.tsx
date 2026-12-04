@@ -845,8 +845,8 @@ export function ChangeDecision({
 // ───────────────────────────── D283: event import ─────────────────────────────
 
 const IMPORT_TEMPLATE = [
-  'title,description,category,date,start,end,venue,address,free,price,setting,source_name,source_url,link_url,link_label,adults_only,family_friendly,latitude,longitude',
-  '"Free concert in the park","Live music on the lawn.",Music,2026-12-12,18:00,21:00,"Riverside Arts Market","715 Riverside Ave, Jacksonville, FL",yes,,outdoor,"City of Jacksonville",https://www.coj.net/events,,,no,yes,,',
+  'title,description,category,date,start,end,venue,address,free,price,setting,source_name,source_url,adults_only,family_friendly,latitude,longitude',
+  '"Free concert in the park","Live music on the lawn.",Music,2026-12-12,18:00,21:00,"Riverside Arts Market","715 Riverside Ave, Jacksonville, FL",yes,,outdoor,"City of Jacksonville",https://www.coj.net/events,no,yes,,',
 ].join('\n');
 
 /** Upload a CSV list of events to review (nothing goes live until you approve it). */
@@ -960,6 +960,104 @@ export function ImportApproveAll() {
       >
         Approve the next 40 clean ones
       </button>
+      <Feedback error={error} done={done} />
+    </div>
+  );
+}
+
+/** D284: read a public calendar feed (.ics) into the review list. */
+export function FeedImport() {
+  const [f, setF] = useState({
+    batch: '',
+    url: '',
+    sourceName: '',
+    sourceUrl: '',
+    category: 'community',
+    setting: 'mixed',
+    free: true,
+  });
+  const { busy, error, done, run } = useSubmit();
+  const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+  const go = () =>
+    run(async () => {
+      const r = await adminFetch<{
+        added: number;
+        skippedAlreadyListed: number;
+        withProblems: number;
+        rowErrors: string[];
+      }>('/api/v1/admin/event-imports/feed', {
+        method: 'POST',
+        body: { ...f, sourceUrl: f.sourceUrl.trim() || null },
+      });
+      setTimeout(() => window.location.reload(), 1500);
+      return `${r.added} added to review (${r.withProblems} with problems), ${r.skippedAlreadyListed} already listed.${
+        r.rowErrors.length ? ` Notes: ${r.rowErrors.slice(0, 4).join('; ')}` : ''
+      }`;
+    });
+  const field = (label: string, k: 'batch' | 'url' | 'sourceName' | 'sourceUrl', ph = '') => (
+    <label style={ui.label}>
+      {label}
+      <input
+        style={ui.input}
+        value={f[k]}
+        placeholder={ph}
+        onChange={(e) => set(k, e.target.value)}
+      />
+    </label>
+  );
+  return (
+    <div style={{ ...ui.card, display: 'grid', gap: 10 }}>
+      <strong>Read a public calendar feed (.ics)</strong>
+      <span style={ui.muted}>
+        Many city, library, park and venue calendars have a “subscribe” or “iCal” link. Paste it
+        here: its next 150 days of events go to the review list below. Feeds don’t say what kind of
+        event or whether it’s free, so you set that for the whole feed.
+      </span>
+      {field('List name', 'batch', 'City of Jacksonville calendar')}
+      {field('Feed address (https://…)', 'url', 'https://…/calendar.ics')}
+      {field('Credit shown in the app', 'sourceName', 'City of Jacksonville')}
+      {field('Calendar’s public page (optional)', 'sourceUrl', 'https://…')}
+      <div style={row}>
+        <label style={ui.label}>
+          Category{' '}
+          <select
+            style={ui.input}
+            value={f.category}
+            onChange={(e) => set('category', e.target.value)}
+          >
+            {Object.entries(EVENT_CATEGORIES).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={ui.label}>
+          Setting{' '}
+          <select
+            style={ui.input}
+            value={f.setting}
+            onChange={(e) => set('setting', e.target.value)}
+          >
+            <option value="mixed">Indoor &amp; outdoor</option>
+            <option value="indoor">Indoor</option>
+            <option value="outdoor">Outdoor</option>
+          </select>
+        </label>
+        <label style={check}>
+          <input type="checkbox" checked={f.free} onChange={(e) => set('free', e.target.checked)} />{' '}
+          These events are free
+        </label>
+      </div>
+      <div>
+        <button
+          style={ui.button}
+          disabled={busy || f.batch.length < 2 || f.sourceName.length < 2 || !f.url}
+          onClick={go}
+        >
+          Read the feed
+        </button>
+      </div>
       <Feedback error={error} done={done} />
     </div>
   );

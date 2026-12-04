@@ -150,7 +150,6 @@ export function readEventList(csv: string): { events: StagedRow[]; rowErrors: st
       const lat = get(r, 'latitude');
       const lng = get(r, 'longitude');
       const sourceUrl = get(r, 'source_url');
-      const linkUrl = get(r, 'link_url');
       const description = get(r, 'description');
       g = {
         data: {
@@ -168,8 +167,9 @@ export function readEventList(csv: string): { events: StagedRow[]; rowErrors: st
           latitude: lat ? Number(lat) : undefined,
           longitude: lng ? Number(lng) : undefined,
           sessions: [],
-          linkUrl: linkUrl || null,
-          linkLabel: linkUrl ? get(r, 'link_label') || 'More info' : null,
+          // D284: JaxSide never posts ticket or sales links for events it lists itself.
+          linkUrl: null,
+          linkLabel: null,
           sourceName: get(r, 'source_name'),
           sourceUrl: sourceUrl || null,
         },
@@ -256,6 +256,15 @@ export interface StageResult {
 
 export async function stageEventImport(batch: string, csv: string): Promise<StageResult> {
   const { events, rowErrors } = readEventList(csv);
+  return stageEvents(batch, events, rowErrors);
+}
+
+/** Puts read events on the review list (shared by the CSV and calendar-feed imports). */
+export async function stageEvents(
+  batch: string,
+  events: StagedRow[],
+  rowErrors: string[] = [],
+): Promise<StageResult> {
   if (events.length > IMPORT_EVENTS_MAX) {
     throw new ApiError(400, 'TOO_MANY', `At most ${IMPORT_EVENTS_MAX} events per upload.`);
   }

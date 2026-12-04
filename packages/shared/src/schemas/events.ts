@@ -474,3 +474,14 @@ export const eventImportDecisionSchema = z.strictObject({
 export const eventImportApproveAllSchema = z.strictObject({
   batch: text(2, 100).optional(),
 });
+
+/** D284: a public calendar feed (.ics) to read upcoming events from. */
+export const eventFeedSchema = z.strictObject({
+  batch: text(2, 100),
+  url: z.string().trim().max(500).startsWith('https://', 'The feed address starts with https://'),
+  sourceName: text(2, 100),
+  sourceUrl: z.string().trim().max(500).startsWith('https://').nullable().default(null),
+  category: z.enum(categoryKeys),
+  setting: z.enum(settingKeys),
+  free: z.boolean(),
+});
