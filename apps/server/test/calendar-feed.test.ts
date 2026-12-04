@@ -13,7 +13,7 @@ import { relaxBurstLimits, resetDb } from './db-helpers';
 import { callRoute as call, type AnyHandler as H } from './route-call';
 import { createTestUser } from './user-factory';
 
-// D284: public calendar feeds, and never posting sales links.
+// D289: public calendar feeds, and never posting sales links.
 
 const DAY = 86_400_000;
 const ymd = (n: number) => localDate(new Date(Date.now() + n * DAY)).replaceAll('-', '');
@@ -58,7 +58,7 @@ beforeEach(async () => {
   admin = await adminHeaders(a.id);
 });
 
-describe('reading a calendar feed (D284)', () => {
+describe('reading a calendar feed (D289)', () => {
   it('reads upcoming events, unfolds lines and skips all-day, past and far-off ones', () => {
     const feed = ics(
       vevent('Block party', 5, 'URL:https://www.coj.net/e/1'),
@@ -111,7 +111,7 @@ describe('reading a calendar feed (D284)', () => {
   });
 });
 
-describe('fetching a feed safely (D284)', () => {
+describe('fetching a feed safely (D289)', () => {
   // 🔒 An admin address can't be used to look inside our own network.
   it('refuses private, local and non-https addresses', async () => {
     for (const ip of [

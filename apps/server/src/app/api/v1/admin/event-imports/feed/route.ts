@@ -7,7 +7,7 @@ import { importFeed } from '@/server/events/calendar-feed';
 import { route } from '@/server/http';
 import { parseBody } from '@/server/validate';
 
-/** D284: read a public calendar feed (.ics) into the review list. Nothing goes live until approved. */
+/** D289: read a public calendar feed (.ics) into the review list. Nothing goes live until approved. */
 export const POST = route(async (req) => {
   const { admin } = await requireAdmin(req);
   const input = await parseBody(req, eventFeedSchema);

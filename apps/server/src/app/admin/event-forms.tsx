@@ -842,7 +842,7 @@ export function ChangeDecision({
   );
 }
 
-// ───────────────────────────── D283: event import ─────────────────────────────
+// ───────────────────────────── D288: event import ─────────────────────────────
 
 const IMPORT_TEMPLATE = [
   'title,description,category,date,start,end,venue,address,free,price,setting,source_name,source_url,adults_only,family_friendly,latitude,longitude',
@@ -965,7 +965,7 @@ export function ImportApproveAll() {
   );
 }
 
-/** D284: read a public calendar feed (.ics) into the review list. */
+/** D289: read a public calendar feed (.ics) into the review list. */
 export function FeedImport() {
   const [f, setF] = useState({
     batch: '',

@@ -5,7 +5,7 @@ import { ApiError } from '../http';
 import { stageEvents, type StagedRow, type StageResult } from './import';
 
 /*
- * D284: public calendars. Cities, libraries, parks and venues publish their events as an
+ * D289: public calendars. Cities, libraries, parks and venues publish their events as an
  * iCalendar (.ics) feed. An admin gives the feed's address; the events go to the same review
  * list as an uploaded CSV. Nothing is posted until approved, and no ticket or sales link is
  * ever copied (the credit link shows on free events only).

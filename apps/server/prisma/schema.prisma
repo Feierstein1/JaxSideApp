@@ -2714,11 +2714,11 @@ model Event {
   tapMarks          EventTapMark[]
   /// D248: the host's boosts (Featured).
   boosts            Boost[]
-  /// D283: an event JaxSide listed itself from public information: who it came from (shown as
+  /// D288: an event JaxSide listed itself from public information: who it came from (shown as
   /// "Listed by JaxSide · Source: …") and the page it was found on. Null on organizers' events.
   sourceName        String?           @db.VarChar(100)
   sourceUrl         String?           @db.VarChar(500)
-  /// D283: a fingerprint of title + first date + venue, so the same event isn't imported twice.
+  /// D288: a fingerprint of title + first date + venue, so the same event isn't imported twice.
   importKey         String?           @unique @db.VarChar(64)
   imports           EventImport[]
 
@@ -3210,14 +3210,14 @@ model BoostCredit {
   @@index([promoCodeId])
 }
 
-/// D283: where an imported row is in the admin's review.
+/// D288: where an imported row is in the admin's review.
 enum EventImportStatus {
   PENDING
   APPROVED
   REJECTED
 }
 
-/// D283: one event from an uploaded list (CSV), waiting for the admin to approve it. Nothing
+/// D288: one event from an uploaded list (CSV), waiting for the admin to approve it. Nothing
 /// here is visible to anyone but admins; approving creates the real `Event`.
 model EventImport {
   id          String            @id @default(uuid(7)) @db.Uuid

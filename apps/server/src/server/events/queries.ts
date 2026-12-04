@@ -399,7 +399,7 @@ export async function eventDetail(
     })),
     followerCount: followers >= min ? followers : null,
     link: await eventLink(event, now),
-    // D284: the outside link shows only on free events (never a path to buying tickets).
+    // D289: the outside link shows only on free events (never a path to buying tickets).
     listedBy: event.sourceName
       ? { source: event.sourceName, url: row.free ? event.sourceUrl : null }
       : null,

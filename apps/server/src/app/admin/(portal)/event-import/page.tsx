@@ -7,7 +7,7 @@ import { Pill, Table, td } from '../admin-table';
 export const dynamic = 'force-dynamic';
 
 /**
- * D283: events JaxSide lists itself from public information. Upload a list (CSV), look over
+ * D288: events JaxSide lists itself from public information. Upload a list (CSV), look over
  * each event, approve it: it goes live as a community event credited to its source.
  */
 export default async function EventImportPage() {

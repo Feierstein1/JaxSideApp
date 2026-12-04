@@ -8,7 +8,7 @@ import { approveImport, rejectImport } from '@/server/events/import';
 import { route } from '@/server/http';
 import { parseBody } from '@/server/validate';
 
-/** D283: approve (the event goes live, credited to its source) or turn down a listed event. */
+/** D288: approve (the event goes live, credited to its source) or turn down a listed event. */
 export const POST = route<IdParams>(async (req, ctx) => {
   const { admin } = await requireAdmin(req);
   const id = await uuidParam(ctx);

@@ -385,7 +385,7 @@ export interface EventDetail extends EventCard {
   /** D236: the host's link button, while its plan allows links (`ads.links`). */
   link: { url: string; label: string } | null;
   /**
-   * D283: set when JaxSide listed the event itself from public information: shown as "Listed by
+   * D288: set when JaxSide listed the event itself from public information: shown as "Listed by
    * JaxSide · Source: [name]" with the page it came from. Null on events organizers made.
    */
   listedBy: { source: string; url: string | null } | null;
@@ -459,7 +459,7 @@ export function hasAlarmPhrase(text: string): boolean {
   return EVENT_CHAT_ALARM_PHRASES.some((p) => words.includes(` ${p} `));
 }
 
-// ───────────────────────────── D283: admin event import ─────────────────────────────
+// ───────────────────────────── D288: admin event import ─────────────────────────────
 
 /** An uploaded list (CSV text) of events JaxSide lists from public information. */
 export const eventImportSchema = z.strictObject({
@@ -475,7 +475,7 @@ export const eventImportApproveAllSchema = z.strictObject({
   batch: text(2, 100).optional(),
 });
 
-/** D284: a public calendar feed (.ics) to read upcoming events from. */
+/** D289: a public calendar feed (.ics) to read upcoming events from. */
 export const eventFeedSchema = z.strictObject({
   batch: text(2, 100),
   url: z.string().trim().max(500).startsWith('https://', 'The feed address starts with https://'),

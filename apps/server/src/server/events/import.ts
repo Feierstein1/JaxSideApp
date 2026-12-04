@@ -13,7 +13,7 @@ import { ApiError } from '../http';
 import { adminCreateEvent, geocodeAddress } from './admin';
 
 /*
- * D283: events JaxSide lists itself from public information. The admin uploads a list (CSV);
+ * D288: events JaxSide lists itself from public information. The admin uploads a list (CSV);
  * every event lands in a review list (`EventImport`) and goes live only when approved, as a
  * community event credited to its source. Nothing is fetched from the web here: the list is
  * made by hand, from official calendars or feeds.
@@ -167,7 +167,7 @@ export function readEventList(csv: string): { events: StagedRow[]; rowErrors: st
           latitude: lat ? Number(lat) : undefined,
           longitude: lng ? Number(lng) : undefined,
           sessions: [],
-          // D284: JaxSide never posts ticket or sales links for events it lists itself.
+          // D289: JaxSide never posts ticket or sales links for events it lists itself.
           linkUrl: null,
           linkLabel: null,
           sourceName: get(r, 'source_name'),

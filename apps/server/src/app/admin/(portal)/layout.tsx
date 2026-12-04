@@ -44,7 +44,7 @@ const NAV: NavGroup[] = [
     title: 'Events',
     links: [
       { href: '/admin/events', label: 'Events' },
-      // D283: lists of events JaxSide adds from public information, for review.
+      // D288: lists of events JaxSide adds from public information, for review.
       { href: '/admin/event-import', label: 'Event import' },
     ],
   },

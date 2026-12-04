@@ -14,7 +14,7 @@ import { relaxBurstLimits, resetDb } from './db-helpers';
 import { callRoute as call, type AnyHandler as H } from './route-call';
 import { createTestUser } from './user-factory';
 
-// D283: events JaxSide lists from public information.
+// D288: events JaxSide lists from public information.
 
 const DAY = 86_400_000;
 const inDays = (n: number) => localDate(new Date(Date.now() + n * DAY));
@@ -42,7 +42,7 @@ const csvOf = (...rows: string[]) => [HEAD, ...rows].join('\n');
 const goodRow = (title = 'Free concert, on the lawn', d = inDays(5)) =>
   `"${title}","Live music, bring a chair.",Music,${d},18:00,21:00,Riverfront Park,,yes,,outdoor,City of Jacksonville,https://www.coj.net/events,30.3274,-81.6588`;
 
-describe('reading a list (D283)', () => {
+describe('reading a list (D288)', () => {
   it('reads quoted commas, doubled quotes and line breaks', () => {
     expect(parseCsv('a,b\n"x, y","say ""hi""\nthere"\n')).toEqual([
       ['a', 'b'],
@@ -51,7 +51,7 @@ describe('reading a list (D283)', () => {
   });
 });
 
-describe('event import (D283)', () => {
+describe('event import (D288)', () => {
   it('stages a list, then approving makes a live event credited to its source', async () => {
     const r = await upload(csvOf(goodRow()));
     expect(r.status, r.raw).toBe(201);

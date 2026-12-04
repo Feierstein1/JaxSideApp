@@ -7,7 +7,7 @@ import { stageEventImport } from '@/server/events/import';
 import { route } from '@/server/http';
 import { parseBody } from '@/server/validate';
 
-/** D283: an admin uploads a list of events (CSV) to review. Nothing goes live until approved. */
+/** D288: an admin uploads a list of events (CSV) to review. Nothing goes live until approved. */
 export const POST = route(async (req) => {
   const { admin } = await requireAdmin(req);
   const input = await parseBody(req, eventImportSchema);
