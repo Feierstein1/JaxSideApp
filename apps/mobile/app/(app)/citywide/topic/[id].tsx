@@ -15,8 +15,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { useGuest } from '@/auth/guest';
 import { showAlert } from '@/dialog';
 import { PostList } from '@/discussion/PostList';
-import { PostTypeTabs } from '@/discussion/PostTypeTabs';
-import { SortButton } from '@/discussion/SortButton';
+import { SortButton, TypeButton } from '@/discussion/SortButton';
 import { AdminTag } from '@/profile/AdminTag';
 import { ReportSheet } from '@/report/ReportSheet';
 import {
@@ -126,60 +125,106 @@ export default function TopicScreen() {
     });
   }
 
+  const menu = () => {
+    if (!topic) return;
+    openMenu(
+      'Topic',
+      topic.isMine
+        ? [
+            {
+              label: topic.showCreator
+                ? 'Hide my name as the creator'
+                : 'Show my name as the creator',
+              icon: topic.showCreator ? 'eye-off-outline' : 'person-outline',
+              onPress: () => void toggleShowCreator(),
+            },
+            {
+              label: 'Delete this topic',
+              icon: 'trash-outline',
+              destructive: true,
+              onPress: confirmDelete,
+            },
+          ]
+        : [
+            {
+              label: 'Report this topic',
+              icon: 'flag-outline',
+              destructive: true,
+              onPress: () => setReporting({ type: 'topic', id: topic.id }),
+            },
+          ],
+    );
+  };
+
+  /*
+   * D285: a compact header: category, ADMIN tag and menu on one line; the title; activity
+   * with a small Follow button; then one filter row (search, post type, sort).
+   */
   const header = (
-    <View style={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4, gap: 10 }}>
-      <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Ionicons
-            name={topic?.scope === 'local' ? 'navigate' : 'globe-outline'}
-            size={14}
-            color={DARK.accent}
-          />
-          <Text
-            style={[TYPE.caption, { color: DARK.accent, fontWeight: '800', letterSpacing: 0.6 }]}
-          >
-            {topic
-              ? `${topic.scope === 'local' ? 'NEAR YOU' : 'CITY'} · ${TOPIC_CATEGORIES[topic.category].toUpperCase()}`
-              : 'TOPIC'}
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-          <Text accessibilityRole="header" style={[TYPE.title, { flex: 1 }]}>
-            {topic?.title ?? ' '}
-          </Text>
-          {topic?.isMine ? (
-            <Ionicons
-              name="star"
-              size={18}
-              color={DARK.accent}
-              accessibilityLabel="You started this"
-              style={{ marginTop: 4 }}
-            />
-          ) : null}
-        </View>
+    <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Ionicons
+          name={topic?.scope === 'local' ? 'navigate' : 'globe-outline'}
+          size={13}
+          color={DARK.accent}
+        />
+        <Text
+          numberOfLines={1}
+          style={[
+            TYPE.caption,
+            { flexShrink: 1, color: DARK.accent, fontWeight: '800', letterSpacing: 0.6 },
+          ]}
+        >
+          {topic
+            ? `${topic.scope === 'local' ? 'NEAR YOU' : 'CITY'} · ${TOPIC_CATEGORIES[topic.category].toUpperCase()}`
+            : 'TOPIC'}
+        </Text>
         {/* D283: a topic started by staff shows the ADMIN tag instead of a name. */}
         {topic?.admin ? (
-          <AdminTag />
-        ) : topic?.creator ? (
-          <Text style={[TYPE.caption, { color: DARK.textMuted }]}>by @{topic.creator}</Text>
-        ) : null}
-        {/* D280: the creator's own post under the title, like a Reddit post. */}
-        {topic?.description ? (
-          <View
-            style={{
-              marginTop: 4,
-              padding: 12,
-              borderRadius: 12,
-              backgroundColor: DARK.card,
-              borderLeftWidth: 3,
-              borderLeftColor: DARK.accent,
-            }}
-          >
-            <Text style={TYPE.body}>{topic.description}</Text>
+          <View style={{ marginTop: -2 }}>
+            <AdminTag small />
           </View>
         ) : null}
+        <View style={{ flex: 1 }} />
         {topic ? (
-          <Text style={[TYPE.caption, { color: DARK.textMuted }]}>
+          <IconButton icon="ellipsis-horizontal" label="More options" size={30} onPress={menu} />
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+        <Text
+          accessibilityRole="header"
+          style={{ flex: 1, fontSize: 21, lineHeight: 26, fontWeight: '800', letterSpacing: -0.3 }}
+        >
+          {topic?.title ?? ' '}
+        </Text>
+        {topic?.isMine ? (
+          <Ionicons
+            name="star"
+            size={16}
+            color={DARK.accent}
+            accessibilityLabel="You started this"
+            style={{ marginTop: 5 }}
+          />
+        ) : null}
+      </View>
+      {/* D280: the creator's own post under the title, like a Reddit post. */}
+      {topic?.description ? (
+        <View
+          style={{
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: DARK.card,
+            borderLeftWidth: 3,
+            borderLeftColor: DARK.accent,
+          }}
+        >
+          <Text style={TYPE.body}>{topic.description}</Text>
+        </View>
+      ) : null}
+      {topic ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+          <Text numberOfLines={1} style={[TYPE.caption, { flex: 1, color: DARK.textMuted }]}>
+            {!topic.admin && topic.creator ? `by @${topic.creator} · ` : ''}
             {topicActivity(topic)}
             {topic.closesAt && open
               ? ` · ends ${new Date(topic.closesAt).toLocaleDateString('en-US', {
@@ -188,10 +233,6 @@ export default function TopicScreen() {
                 })}`
               : ''}
           </Text>
-        ) : null}
-      </View>
-      {topic ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           <Button
             size="sm"
             variant={topic.following ? 'secondary' : 'primary'}
@@ -201,41 +242,6 @@ export default function TopicScreen() {
             busy={followBusy}
             style={{ marginTop: 0 }}
           />
-          <View style={{ flex: 1 }} />
-          <IconButton
-            icon="ellipsis-horizontal"
-            label="More options"
-            size={36}
-            onPress={() =>
-              openMenu(
-                'Topic',
-                topic.isMine
-                  ? [
-                      {
-                        label: topic.showCreator
-                          ? 'Hide my name as the creator'
-                          : 'Show my name as the creator',
-                        icon: topic.showCreator ? 'eye-off-outline' : 'person-outline',
-                        onPress: () => void toggleShowCreator(),
-                      },
-                      {
-                        label: 'Delete this topic',
-                        icon: 'trash-outline',
-                        destructive: true,
-                        onPress: confirmDelete,
-                      },
-                    ]
-                  : [
-                      {
-                        label: 'Report this topic',
-                        icon: 'flag-outline',
-                        destructive: true,
-                        onPress: () => setReporting({ type: 'topic', id: topic.id }),
-                      },
-                    ],
-              )
-            }
-          />
         </View>
       ) : null}
       {topic && !open ? (
@@ -243,20 +249,19 @@ export default function TopicScreen() {
           This topic is closed. You can still read it.
         </Banner>
       ) : null}
-      {/* D284: search, sort and post type, like Home (the list keeps its header while reloading). */}
-      <View style={{ gap: 5 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <SearchField
-            label="Search this topic"
-            placeholder="Search this topic or @username"
-            value={typed}
-            onChangeText={setTyped}
-            maxLength={50}
-            compact
-          />
-          <SortButton value={sort} onChange={setSort} />
-        </View>
-        <PostTypeTabs value={type} onChange={setType} />
+      {/* D284 / D285: search, post type and sort in one row (the list keeps its header while
+          reloading, so typing keeps focus). */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <SearchField
+          label="Search this topic"
+          placeholder="Search posts or @username"
+          value={typed}
+          onChangeText={setTyped}
+          maxLength={50}
+          compact
+        />
+        <TypeButton value={type} onChange={setType} />
+        <SortButton value={sort} onChange={setSort} />
       </View>
     </View>
   );
