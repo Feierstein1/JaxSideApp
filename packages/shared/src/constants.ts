@@ -250,6 +250,8 @@ export const CONFIG_DEFAULTS = {
   'rateLimit.placeRemoval.perDay': 5,
   /** D276: "Suggest an edit" on a place, per person. */
   'rateLimit.placeEdit.perDay': 5,
+  /** D291: asks to remove or claim a listed event, per person. */
+  'rateLimit.eventRequest.perDay': 3,
   /** Places within this distance with a similar name are shown as possible duplicates. */
   'submission.duplicateRadiusMeters': 300,
   'rateLimit.guestSession.perDayPerInstallation': 3,

@@ -1140,3 +1140,31 @@ export function FeedControls({
     </div>
   );
 }
+
+/** D291: answer a request to take down or hand over a listed event. */
+export function EventRequestDecision({ id, hasEvent }: { id: string; hasEvent: boolean }) {
+  const { busy, error, done, run } = useSubmit();
+  const decide = (decision: 'removeEvent' | 'done' | 'deny') =>
+    run(async () => {
+      await adminFetch(`/api/v1/admin/event-requests/${id}`, { method: 'POST', body: { decision } });
+      window.location.reload();
+    });
+  return (
+    <div style={{ minWidth: 200 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {hasEvent ? (
+          <button style={ui.button} disabled={busy} onClick={() => decide('removeEvent')}>
+            Take the event down
+          </button>
+        ) : null}
+        <button style={ui.buttonSecondary} disabled={busy} onClick={() => decide('done')}>
+          Handled
+        </button>
+        <button style={ui.buttonSecondary} disabled={busy} onClick={() => decide('deny')}>
+          Turn down
+        </button>
+      </div>
+      <Feedback error={error} done={done} />
+    </div>
+  );
+}

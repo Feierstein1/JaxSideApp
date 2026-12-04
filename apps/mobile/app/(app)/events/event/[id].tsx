@@ -256,6 +256,19 @@ export default function EventScreen() {
           </View>
         ) : null}
 
+        {e.listedBy && !isGuest ? (
+          <Button
+            variant="link"
+            icon="person-circle-outline"
+            title="Is this your event?"
+            onPress={() =>
+              router.push({
+                pathname: '/events/request',
+                params: { eventId: e.id, title: e.title },
+              })
+            }
+          />
+        ) : null}
         {isGuest ? null : (
           <Button
             variant="link"

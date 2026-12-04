@@ -13,6 +13,7 @@ export default function EventsLayout() {
       <Stack.Screen name="index" options={{ title: 'Events' }} />
       <Stack.Screen name="day/[date]" options={{ title: 'Day' }} />
       <Stack.Screen name="event/[id]" options={{ title: 'Event' }} />
+      <Stack.Screen name="request" options={{ title: 'Is this your event?' }} />
       <Stack.Screen name="host" options={{ title: 'Post an event' }} />
       {/* D230: full screen, no tab bar (the app layout hides it on chat screens). */}
       <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />

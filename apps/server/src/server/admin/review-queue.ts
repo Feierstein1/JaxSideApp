@@ -21,7 +21,7 @@ export interface ReviewItem {
 }
 
 async function load(): Promise<ReviewItem[]> {
-  const [places, events, ads, organizers, placeChanges, edits, names, liveAds, liveEvents] =
+  const [places, events, ads, organizers, placeChanges, edits, names, liveAds, liveEvents, asks] =
     await Promise.all([
       db.businessVerificationRequest.findMany({
         where: { status: 'PENDING' },
@@ -144,6 +144,19 @@ async function load(): Promise<ReviewItem[]> {
           businessAccount: { select: { email: true } },
         },
       }),
+      // D291: someone asks to take down or take over an event JaxSide listed.
+      db.eventOwnerRequest.findMany({
+        where: { status: 'OPEN' },
+        take: PER_KIND,
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          eventTitle: true,
+          kind: true,
+          createdAt: true,
+          user: { select: { username: true } },
+        },
+      }),
     ]);
   const what = (c: {
     name: string | null;
@@ -227,6 +240,15 @@ async function load(): Promise<ReviewItem[]> {
       from: n.account.email,
       sentAt: n.createdAt.toISOString(),
       href: '/admin/changes',
+    })),
+    ...asks.map((a) => ({
+      kind: 'eventRequest' as const,
+      id: a.id,
+      title: a.eventTitle,
+      detail: a.kind === 'REMOVE' ? 'Asks to take it down (answer within a day)' : 'Asks to take it over',
+      from: a.user?.username ?? null,
+      sentAt: a.createdAt.toISOString(),
+      href: '/admin/event-requests',
     })),
     ...liveAds.map((a) => ({
       kind: 'liveAd' as const,

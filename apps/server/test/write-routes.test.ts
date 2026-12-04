@@ -98,6 +98,7 @@ import * as eventChat from '@/app/api/v1/events/[id]/chat/route';
 import * as eventChatJoin from '@/app/api/v1/events/[id]/chat/join/route';
 import * as eventChatList from '@/app/api/v1/events/[id]/chat/list/route';
 import * as eventChatStatus from '@/app/api/v1/events/[id]/chat/status/route';
+import * as eventOwnerRequest from '@/app/api/v1/events/[id]/owner-request/route';
 import * as eventFollow from '@/app/api/v1/events/[id]/follow/route';
 import * as eventDay from '@/app/api/v1/events/day/route';
 import * as eventList from '@/app/api/v1/events/list/route';
@@ -1102,6 +1103,16 @@ const ROWS: Row[] = [
     id: 'event',
     location: true,
     body: (at) => ({ reading: r(at) }),
+  },
+  {
+    // D291: same gates as other person-sent requests; see event-owner-requests.test.ts.
+    route: 'events/[id]/owner-request',
+    method: 'POST',
+    handler: h(eventOwnerRequest, 'POST'),
+    auth: true,
+    id: 'event',
+    location: false,
+    body: () => ({ kind: 'remove', name: 'Pat Organizer', contactEmail: 'pat@example.org' }),
   },
   {
     route: 'events/[id]/follow',

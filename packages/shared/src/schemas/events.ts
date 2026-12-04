@@ -493,3 +493,20 @@ export const eventFeedSchema = z.strictObject({
 export const eventFeedActionSchema = z.strictObject({
   action: z.enum(['run', 'enable', 'disable', 'autoApproveOn', 'autoApproveOff', 'delete']),
 });
+
+// ───────────────────────────── D291: claim or remove a listed event ─────────────────────────────
+
+export const EVENT_REQUEST_KINDS = ['remove', 'claim'] as const;
+
+/** Someone asks JaxSide to take down, or hand over, an event it listed from public information. */
+export const eventOwnerRequestSchema = z.strictObject({
+  kind: z.enum(EVENT_REQUEST_KINDS),
+  name: text(2, 80),
+  contactEmail: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  message: text(1, 500).optional(),
+});
+
+export const eventRequestDecisionSchema = z.strictObject({
+  /** "removeEvent" takes the event off the app, then closes the request. */
+  decision: z.enum(['removeEvent', 'done', 'deny']),
+});

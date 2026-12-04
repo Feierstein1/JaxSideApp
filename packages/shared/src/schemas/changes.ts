@@ -58,6 +58,8 @@ export const REVIEW_KINDS = [
   // D276: a person's suggested fix to a place
   'placeEdit',
   'organizerName',
+  // D291: take down / take over a listed event (removals are answered within a day)
+  'eventRequest',
   // D247: live without approval; JaxSide looks afterwards (newest first).
   'liveAd',
   'liveEvent',
@@ -71,6 +73,7 @@ export const REVIEW_KIND_LABELS: Record<ReviewKind, string> = {
   placeChange: 'Place details change',
   placeEdit: 'Place edit suggested',
   organizerName: 'Organizer name change',
+  eventRequest: 'Event take-down or take-over request',
   liveAd: 'Live ad, not looked at',
   liveEvent: 'Live event, not looked at',
 };

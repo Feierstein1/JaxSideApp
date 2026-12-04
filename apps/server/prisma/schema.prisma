@@ -239,6 +239,7 @@ model User {
   placeVotes        PlaceChangeVote[]     @relation("PlaceVoter")
   /// D276: edits this person suggested to places.
   placeEdits        PlaceEditSuggestion[] @relation("PlaceEditAuthor")
+  eventRequests     EventOwnerRequest[] @relation("EventRequestsByUser")
 
   conversationsLow    Conversation[]       @relation("ConversationLow")
   conversationsHigh   Conversation[]       @relation("ConversationHigh")
@@ -2721,6 +2722,7 @@ model Event {
   /// D288: a fingerprint of title + first date + venue, so the same event isn't imported twice.
   importKey         String?           @unique @db.VarChar(64)
   imports           EventImport[]
+  ownerRequests     EventOwnerRequest[]
 
   @@index([status, lastEndsAt])
   @@index([placeId])
@@ -3261,4 +3263,38 @@ model EventFeed {
   /// Runs in a row that failed; five turn the feed off.
   failures      Int       @default(0)
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+enum EventRequestKind {
+  REMOVE
+  CLAIM
+}
+
+enum EventRequestStatus {
+  OPEN
+  DONE
+  DENIED
+}
+
+/// D291: an organizer (or anyone) asks JaxSide to take down, or hand over, an event JaxSide
+/// listed itself from public information. Removals are answered within a day. The contact
+/// details and message are wiped when it's decided.
+model EventOwnerRequest {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  eventId      String?            @db.Uuid
+  /// Kept after the event is gone, for the record.
+  eventTitle   String             @db.VarChar(100)
+  userId       String?            @db.Uuid
+  kind         EventRequestKind
+  name         String?            @db.VarChar(80)
+  contactEmail String?            @db.VarChar(254)
+  message      String?            @db.VarChar(500)
+  status       EventRequestStatus @default(OPEN)
+  decidedById  String?            @db.Uuid
+  decidedAt    DateTime?          @db.Timestamptz(3)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  event        Event?             @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  user         User?              @relation("EventRequestsByUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
 }
