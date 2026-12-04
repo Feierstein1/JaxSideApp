@@ -14,6 +14,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { useGuest } from '@/auth/guest';
 import { showAlert } from '@/dialog';
 import { PostList } from '@/discussion/PostList';
+import { AdminTag } from '@/profile/AdminTag';
 import { ReportSheet } from '@/report/ReportSheet';
 import {
   deleteTopic,
@@ -145,7 +146,10 @@ export default function TopicScreen() {
             />
           ) : null}
         </View>
-        {topic?.creator ? (
+        {/* D283: a topic started by staff shows the ADMIN tag instead of a name. */}
+        {topic?.admin ? (
+          <AdminTag />
+        ) : topic?.creator ? (
           <Text style={[TYPE.caption, { color: DARK.textMuted }]}>by @{topic.creator}</Text>
         ) : null}
         {/* D280: the creator's own post under the title, like a Reddit post. */}

@@ -79,6 +79,7 @@ type TopicRow = {
   is_mine: boolean;
   show_creator: boolean;
   creator_name: string | null;
+  creator_staff: boolean;
 };
 
 const toView = (r: TopicRow): TopicView => ({
@@ -99,6 +100,8 @@ const toView = (r: TopicRow): TopicView => ({
   isMine: r.is_mine,
   // D134: the creator's name only if they chose to show it (and their account is active).
   creator: r.show_creator ? r.creator_name : null,
+  // D283: started by staff (every admin-portal topic): shown with the ADMIN tag, never the name.
+  ...(r.creator_staff ? { admin: true as const } : {}),
   ...(r.is_mine ? { showCreator: r.show_creator } : {}),
 });
 
@@ -118,7 +121,10 @@ function selectTopics(viewerId: string, where: Prisma.Sql, tail: Prisma.Sql = Pr
            (t."createdById" = ${viewerId}::uuid) IS TRUE AS is_mine,
            t."showCreator" AS show_creator,
            (SELECT u.username FROM "User" u
-             WHERE u.id = t."createdById" AND u.status = 'ACTIVE') AS creator_name
+             WHERE u.id = t."createdById" AND u.status = 'ACTIVE') AS creator_name,
+           EXISTS (SELECT 1 FROM "User" u
+                   WHERE u.id = t."createdById" AND u.status = 'ACTIVE'
+                     AND (u.role = 'ADMIN' OR u."staffBadge")) AS creator_staff
     FROM "CityTopic" t
     WHERE ${where}
       ${hideReviewContent(viewerId, Prisma.sql`t."createdById"`)} -- D268

@@ -8,6 +8,7 @@ import { useGuest } from '@/auth/guest';
 import { DecoBox } from '@/deco';
 import { showAlert } from '@/dialog';
 import { haptic } from '@/motion';
+import { AdminTag } from '@/profile/AdminTag';
 import { Text } from '@/text';
 import { SPACE, TYPE } from '@/tokens';
 import { setFollow, topicDate } from './api';
@@ -21,6 +22,8 @@ export function TopicCard({ t: initial }: { t: TopicView }) {
   const [busy, setBusy] = useState(false);
   const { isGuest, promptAccount } = useGuest();
   const closed = t.status === 'closed';
+  // D283: started by staff: gold card and the ADMIN tag (like staff posts, D155).
+  const isAdmin = !!t.admin;
 
   async function toggleFollow() {
     if (isGuest) return promptAccount('follow topics');
@@ -43,14 +46,14 @@ export function TopicCard({ t: initial }: { t: TopicView }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${TOPIC_CATEGORIES[t.category]} topic: ${t.title}. Started ${topicDate(t.createdAt)}, ${t.postCount} posts, ${t.followerCount} following${closed ? '. Closed' : ''}`}
+      accessibilityLabel={`${TOPIC_CATEGORIES[t.category]} topic${isAdmin ? ' from a JaxSide admin' : ''}: ${t.title}. Started ${topicDate(t.createdAt)}, ${t.postCount} posts, ${t.followerCount} following${closed ? '. Closed' : ''}`}
       onPress={() => router.push(`/citywide/topic/${t.id}`)}
       style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
     >
       <DecoBox
         shape="chamfer"
-        fill={DARK.card}
-        stroke={t.pinned && !closed ? DARK.accent : undefined}
+        fill={isAdmin ? DARK.adminCard : DARK.card}
+        stroke={isAdmin ? DARK.adminEdge : t.pinned && !closed ? DARK.accent : undefined}
         style={{ padding: SPACE.md, gap: 6 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -81,7 +84,8 @@ export function TopicCard({ t: initial }: { t: TopicView }) {
             />
           ) : null}
         </View>
-        {t.creator ? (
+        {isAdmin ? <AdminTag small /> : null}
+        {t.creator && !isAdmin ? (
           <Text style={[TYPE.caption, { color: DARK.textMuted, marginTop: -2 }]}>
             by @{t.creator}
           </Text>

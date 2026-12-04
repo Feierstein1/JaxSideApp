@@ -262,6 +262,32 @@ describe('admin', () => {
     expect(await db.adminAuditLog.count({ where: { action: { startsWith: 'TOPIC_' } } })).toBe(4);
   });
 
+  it('D283: shows admin topics with the ADMIN tag but never the admin’s name', async () => {
+    const c = await call(adminCreatePOST as H, 'POST', {
+      headers: admin,
+      body: { title: 'Your commute: how bad is it?', category: 'transport' },
+    });
+    expect(c.status).toBe(201);
+    const adminTopic = c.body.id as string;
+    // An ordinary user's topic, even one showing its creator, gets no tag.
+    const mine = await db.cityTopic.create({
+      data: { title: 'Best tacos', createdById: me.id, showCreator: true },
+    });
+    const list = await call(topicsGET as H, 'GET', { token: far.token });
+    const topics = [...list.body.open, ...list.body.closed] as Array<{
+      id: string;
+      admin?: boolean;
+      creator: string | null;
+    }>;
+    expect(topics.find((t) => t.id === adminTopic)).toMatchObject({ admin: true, creator: null });
+    const user = topics.find((t) => t.id === mine.id);
+    expect(user?.creator).toBe('topic_me');
+    expect(user && 'admin' in user).toBe(false);
+    expect(JSON.stringify(list.body)).not.toContain('topic_admin');
+    // A topic with no creator gets no tag either.
+    expect('admin' in topics.find((t) => t.id === topicId)!).toBe(false);
+  });
+
   it('validates input and refuses app users', async () => {
     const bad = [
       { title: 'x' },

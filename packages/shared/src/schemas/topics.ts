@@ -137,6 +137,8 @@ export interface TopicView {
   isMine: boolean;
   /** D134: the creator's username, only if they chose to show it. */
   creator: string | null;
+  /** D283: started by staff (admin portal or an ADMIN-badge account): shows the ADMIN tag. */
+  admin?: true;
   /** D134: whether your username shows (only sent to the creator). */
   showCreator?: boolean;
 }
