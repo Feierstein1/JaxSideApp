@@ -515,7 +515,7 @@ export function Button({
       {/* D131: one line; shrinks a little rather than wrapping in a narrow button. */}
       <Text
         numberOfLines={1}
-        // D293: Android only; on iPhone, auto-shrinking text inside a button can re-measure forever.
+        // D294: Android only; on iPhone, auto-shrinking text inside a button can re-measure forever.
         adjustsFontSizeToFit={Platform.OS === 'android'}
         minimumFontScale={0.85}
         style={{ color: look.text, fontWeight: '800', fontSize: size === 'sm' ? 14 : 16 }}

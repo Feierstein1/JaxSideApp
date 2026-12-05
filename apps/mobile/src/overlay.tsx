@@ -3,7 +3,7 @@ import { BackHandler, StyleSheet, View } from 'react-native';
 import { log } from './diag';
 
 /**
- * D293: full-screen layers (pop-ups, sheets, guides, the photo viewer, the email and
+ * D294: full-screen layers (pop-ups, sheets, guides, the photo viewer, the email and
  * maintenance gates) drawn inside the app instead of through React Native's `Modal`.
  *
  * Why: on iPhone every `Modal` is a separate native screen. Opening one while another is

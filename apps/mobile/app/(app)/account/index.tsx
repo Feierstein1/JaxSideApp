@@ -676,7 +676,7 @@ function Help() {
     <ListGroup title="Help">
       <ListRow icon="school-outline" label="Community rules" href="/account/rules" />
       <ListRow icon="chatbubbles-outline" label="Contact us" href="/account/contact" />
-      {/* D293: if something freezes, this shares the app's activity trail (no personal data). */}
+      {/* D294: if something freezes, this shares the app's activity trail (no personal data). */}
       <ListRow
         icon="bug-outline"
         label="Send diagnostics"

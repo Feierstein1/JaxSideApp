@@ -3,7 +3,7 @@ import { documentDirectory, readAsStringAsync, writeAsStringAsync } from 'expo-f
 import * as Updates from 'expo-updates';
 
 /**
- * D293: a small diagnostic log kept on the phone (nothing is sent anywhere on its own).
+ * D294: a small diagnostic log kept on the phone (nothing is sent anywhere on its own).
  * It records what the app was doing (screens opened, pop-ups shown, pickers started and
  * finished, errors, and any time the app's code stopped responding for 3+ seconds), so when
  * something freezes there is a trail to read. Account → "Send diagnostics" shares it.
