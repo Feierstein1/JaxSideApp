@@ -227,8 +227,11 @@ export async function readBusinessPicture(id: string) {
   return body ? { body, mimeType: m.mimeType ?? 'image/jpeg' } : null;
 }
 
-/** P6.4: bytes for a live photo, or null (removed, never processed, unknown). */
-export async function readPhoto(id: string) {
+/**
+ * P6.4: where a live photo, voice clip or video is stored, or null (removed, never processed,
+ * unknown). The route streams it from there (security review 2026-12-05).
+ */
+export async function findServablePhoto(id: string) {
   const p = await db.photo.findUnique({
     where: { id },
     include: {
@@ -243,8 +246,7 @@ export async function readPhoto(id: string) {
   const post = p.generalPost ?? p.businessPost;
   if (post && post.status !== 'VISIBLE') return null;
   if (p.avatarOf && p.avatarOf.user.status !== 'ACTIVE') return null;
-  const body = await objectStore().get(p.storageKey);
-  return body ? { body, mimeType: p.mimeType ?? 'image/jpeg' } : null;
+  return { storageKey: p.storageKey, mimeType: p.mimeType ?? 'image/jpeg' };
 }
 
 /** Daily job: photos never attached to anything after a day are deleted. */

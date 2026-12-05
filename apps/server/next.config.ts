@@ -46,6 +46,16 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          // Security review 2026-12-05. Browsers only honour HSTS over HTTPS, so it does nothing
+          // on the http:// dev server. No includeSubDomains: it would only cover subdomains of
+          // the API's own host anyway, and no preload (that's a one-way, site-wide decision).
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+          // Locks down what can't break the pages (Next's own scripts are left alone): no
+          // plugins, no <base> rewriting, never framed, forms only post back here.
+          {
+            key: 'Content-Security-Policy',
+            value: "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+          },
         ],
       },
     ];

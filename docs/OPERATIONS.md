@@ -47,6 +47,34 @@ Retention note: backups contain data that the app deletes on schedule (location 
 30 days, crypto-shredded accounts after 30 days, D14/D37). Keep backups no longer than needed
 (a few weeks), so deleted data really goes away.
 
+### Backups the server can't delete (security review 2026-12-05)
+
+Goal: someone who takes over the server can't wipe the nightly backups. `backup.sh` and
+`health.sh` already use `/opt/jaxside/backup.env` when it exists and fall back to the app's key
+until then, so these steps can be done at any time, **in this order**, by the owner (AWS
+console or an admin AWS login; the server's keys can't do them):
+
+1. **A backup-only key.** IAM → new user `jaxside/jaxside-staging-backup`, no console access,
+   with the inline policy `deploy/staging/iam-backup-policy.json` (add files under `db/` and list
+   the bucket; no read, no delete). Create an access key for it.
+2. **Put it on the server**, outside the containers' `.env`: save
+   `deploy/staging/secrets/backup.env` locally (that folder is git-ignored) with
+   `BACKUP_S3_ACCESS_KEY=…` and `BACKUP_S3_SECRET_KEY=…`, then
+   `scp -i ~/.ssh/jaxside-staging.pem deploy/staging/secrets/backup.env ubuntu@34.197.165.101:/opt/jaxside/`
+   and `ssh … chmod 600 /opt/jaxside/backup.env`.
+3. **Check it:** `ssh … 'cd /opt/jaxside && bash backup.sh'` prints `backup ok` and no
+   "no backup.env" note.
+4. **Versioning and Object Lock on `jaxside-staging-backups`:** turn on Versioning, then Object
+   Lock with a default retention of **Governance, 14 days** (matches the 14-day lifecycle, so
+   crypto-shredded data still leaves backups on time). Governance, not Compliance: the AWS root
+   / admin login can still remove a backup if the law requires it; the server's keys can't.
+   Add a lifecycle rule "delete noncurrent versions after 1 day" next to the 14-day one.
+5. **Last, take backups away from the app's key:** replace the `jaxside-staging-app` user's
+   policy with `deploy/staging/iam-app-policy.json` (no `-backups` bucket any more).
+
+Restoring now uses the owner's AWS login to download a dump (the server's keys can't read
+backups). The pre-deploy backup in `deploy.sh` runs `backup.sh`, so it uses the backup key too.
+
 ## 3. Restore (as drilled)
 
 ```sh

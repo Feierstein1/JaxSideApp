@@ -214,4 +214,36 @@ describe('reset password by code (D31)', () => {
     });
     expect(r.status).toBe(429);
   });
+
+  // 🔒 Security review 2026-12-05: fresh codes don't buy more guesses. After 10 wrong codes in
+  // a day the account takes no more codes, even the right one; the reply never changes, and the
+  // emailed link still works for the real owner.
+  it('caps wrong codes per account per day, across fresh codes, without revealing the cap', async () => {
+    await signUp();
+    for (let round = 0; round < 2; round++) {
+      const code = codeFromMail(await requestReset());
+      for (let i = 0; i < 5; i++) {
+        await call(resetCodePOST, 'POST', {
+          body: { email: 'river@example.test', code: wrongCode(code), newPassword: NEW_PASSWORD },
+        });
+      }
+    }
+    const m = await requestReset();
+    const right = await call(resetCodePOST, 'POST', {
+      body: { email: 'river@example.test', code: codeFromMail(m), newPassword: NEW_PASSWORD },
+    });
+    const unknown = await call(resetCodePOST, 'POST', {
+      body: { email: 'nobody@example.test', code: '123456', newPassword: NEW_PASSWORD },
+    });
+    expect(right.status).toBe(400);
+    expect(right.body).toEqual(unknown.body);
+    const login = await call(loginPOST, 'POST', {
+      body: { identifier: 'riverrat', password: PASSWORD },
+    });
+    expect(login.status).toBe(200); // password unchanged
+    const link = await call(resetLinkPOST, 'POST', {
+      body: { token: tokenFromMail(m), newPassword: NEW_PASSWORD },
+    });
+    expect(link.status).toBe(200);
+  });
 });

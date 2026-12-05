@@ -205,6 +205,12 @@ export const CONFIG_DEFAULTS = {
   'rateLimit.verifyEmailResend.perHour': 3,
   /** Wrong email codes per IP, across all accounts (D31). */
   'rateLimit.codeAttempt.per15MinPerIp': 20,
+  /**
+   * Wrong email codes per account per day, from any IP (security review 2026-12-05). Each code
+   * allows 5 guesses and 3 reset emails go out an hour, so without this a spread-out attacker
+   * could keep guessing at 15 an hour indefinitely.
+   */
+  'rateLimit.codeAttempt.perDayPerAccount': 10,
   'rateLimit.submission.perDay': 5,
   /** P5.8 risk limits: brand-new accounts wait before suggesting places. */
   'submission.minAccountAgeHours': 24,

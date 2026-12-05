@@ -49,14 +49,22 @@ s3_cols=""
 s3_vals=""
 if [ "${1:-}" = "--s3" ]; then
   # "Total Objects: 72" / "Total Size: 25135421"
+  # s3_size BUCKET [KEY_ID SECRET]. Security review 2026-12-05: the backups bucket is listed with
+  # the backup key (backup.env), since the app's key no longer reaches it.
   s3_size() {
-    docker run --rm -e AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY" -e AWS_SECRET_ACCESS_KEY="$S3_SECRET_KEY" \
+    docker run --rm -e AWS_ACCESS_KEY_ID="${2:-$S3_ACCESS_KEY}" -e AWS_SECRET_ACCESS_KEY="${3:-$S3_SECRET_KEY}" \
       -e AWS_DEFAULT_REGION="$S3_REGION" amazon/aws-cli:2.31.6 \
       s3 ls "s3://$1" --recursive --summarize 2>/dev/null |
       awk '/Total Objects:/ { o = $3 } /Total Size:/ { s = $3 } END { printf "%d %d", s + 0, o + 0 }'
   }
   read -r media_bytes media_objects < <(s3_size "$S3_BUCKET_MEDIA")
-  read -r backup_bytes backup_objects < <(s3_size "$S3_BUCKET_BACKUPS")
+  if [ -f ./backup.env ]; then
+    # shellcheck disable=SC1091
+    set -a; . ./backup.env; set +a
+    read -r backup_bytes backup_objects < <(s3_size "$S3_BUCKET_BACKUPS" "$BACKUP_S3_ACCESS_KEY" "$BACKUP_S3_SECRET_KEY")
+  else
+    read -r backup_bytes backup_objects < <(s3_size "$S3_BUCKET_BACKUPS")
+  fi
   s3_cols=', "s3MediaBytes", "s3MediaObjects", "s3BackupsBytes", "s3BackupsObjects"'
   s3_vals=", ${media_bytes:-0}, ${media_objects:-0}, ${backup_bytes:-0}, ${backup_objects:-0}"
 fi

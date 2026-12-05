@@ -158,6 +158,20 @@ describe('voice posts (D75)', () => {
     expect(res.headers.get('content-type')).toBe('audio/mp4');
     expect(res.headers.get('content-range')).toBe(`bytes 0-99/${stored.body.length}`);
     expect((await res.arrayBuffer()).byteLength).toBe(100);
+    // Security review 2026-12-05: streamed, with its length, and locked down as a document.
+    expect(res.headers.get('content-length')).toBe('100');
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+    const whole = await (mediaGET as H)(new Request(u), {
+      params: Promise.resolve({ id: up.body.id }),
+    } as never);
+    expect(whole.status).toBe(200);
+    expect(Buffer.from(await whole.arrayBuffer()).equals(stored.body)).toBe(true);
+    const past = await (mediaGET as H)(
+      new Request(u, { headers: { range: `bytes=${stored.body.length}-` } }),
+      { params: Promise.resolve({ id: up.body.id }) } as never,
+    );
+    expect(past.status).toBe(416);
+    expect(past.headers.get('content-range')).toBe(`bytes */${stored.body.length}`);
   });
 
   it('filters the feed by type: text, media, voice', async () => {

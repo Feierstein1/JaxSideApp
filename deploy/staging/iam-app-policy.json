@@ -7,8 +7,7 @@
       "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
       "Resource": [
         "arn:aws:s3:::jaxside-staging-media",
-        "arn:aws:s3:::jaxside-staging-quarantine",
-        "arn:aws:s3:::jaxside-staging-backups"
+        "arn:aws:s3:::jaxside-staging-quarantine"
       ]
     },
     {
@@ -17,8 +16,7 @@
       "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
       "Resource": [
         "arn:aws:s3:::jaxside-staging-media/*",
-        "arn:aws:s3:::jaxside-staging-quarantine/*",
-        "arn:aws:s3:::jaxside-staging-backups/*"
+        "arn:aws:s3:::jaxside-staging-quarantine/*"
       ]
     },
     {

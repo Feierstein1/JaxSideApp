@@ -48,9 +48,14 @@ export function blank(buf: Buffer, b: Box) {
   buf.fill(0, b.start + b.header, b.start + b.size);
 }
 
-const METADATA = new Set(['udta', 'meta', 'uuid']);
+/**
+ * Metadata boxes (where a recorder puts a location or device name), plus padding boxes
+ * (`free` / `skip` / `wide`): players skip padding, so before D295 any bytes could ride along
+ * in it inside a "cleaned" file. All of them are zeroed.
+ */
+const METADATA = new Set(['udta', 'meta', 'uuid', 'free', 'skip', 'wide']);
 
-/** Blanks the metadata boxes (where a recorder puts a location or device name) in a list. */
+/** Blanks the metadata and padding boxes in a list. */
 export function scrubMetadata(buf: Buffer, list: Box[]) {
   for (const b of list) if (METADATA.has(b.type)) blank(buf, b);
 }
@@ -88,49 +93,77 @@ function sampleTable(buf: Buffer, trak: Box, bad: Fail): Box[] | null {
  * Zeroes every sample of a track in the media data, using its sample table: chunk offsets
  * (`stco`/`co64`), samples per chunk (`stsc`) and sample sizes (`stsz`). Used to remove
  * timed metadata tracks (e.g. an iPhone's), whose samples could carry location details.
+ *
+ * The counts in these tables come from the uploader, so the work must stay in step with the
+ * file's size: every table must fit inside its own box, the chunk runs are walked once
+ * (they're in ascending order, as the format requires), and fixed-size samples are zeroed
+ * a chunk at a time. An earlier version looped over every run for every chunk, and one
+ * crafted 25 MB upload could keep the server busy for close to an hour.
  */
 export function zeroTrackSamples(buf: Buffer, trak: Box, bad: Fail) {
   const stbl = sampleTable(buf, trak, bad);
   if (!stbl) return;
-  const body = (b: Box | undefined) => (b ? b.start + b.header : -1);
   const stsz = only(stbl, 'stsz')[0];
   const stsc = only(stbl, 'stsc')[0];
   const stco = only(stbl, 'stco')[0] ?? only(stbl, 'co64')[0];
   if (!stsz || !stsc || !stco) return;
+  const body = (b: Box) => b.start + b.header;
+  const bodySize = (b: Box) => b.size - b.header;
+  /** A table of `count` entries of `entry` bytes after `skip` bytes must fit in its box. */
+  const fits = (b: Box, skip: number, count: number, entry: number) =>
+    bodySize(b) >= skip && (bodySize(b) - skip) / entry >= count;
+
   // Chunk offsets.
+  if (!fits(stco, 8, 0, 1)) throw bad();
   const co = body(stco);
   const chunkCount = buf.readUInt32BE(co + 4);
   const wide = stco.type === 'co64';
-  const offsets: number[] = [];
-  for (let i = 0; i < chunkCount; i++) {
-    offsets.push(
-      wide ? Number(buf.readBigUInt64BE(co + 8 + i * 8)) : buf.readUInt32BE(co + 8 + i * 4),
-    );
-  }
+  if (!fits(stco, 8, chunkCount, wide ? 8 : 4)) throw bad();
+  const offsetOf = (chunk: number) =>
+    wide ? Number(buf.readBigUInt64BE(co + 8 + chunk * 8)) : buf.readUInt32BE(co + 8 + chunk * 4);
+
   // Sample sizes.
+  if (!fits(stsz, 12, 0, 1)) throw bad();
   const sz = body(stsz);
   const fixed = buf.readUInt32BE(sz + 4);
   const sampleCount = buf.readUInt32BE(sz + 8);
-  const sizeOf = (i: number) => (fixed ? fixed : buf.readUInt32BE(sz + 12 + i * 4));
-  // Samples per chunk (runs of chunks).
+  if (!fixed && !fits(stsz, 12, sampleCount, 4)) throw bad();
+  const sizeOf = (i: number) => buf.readUInt32BE(sz + 12 + i * 4);
+
+  // Samples per chunk: runs of chunks, each starting at `first` (1-based, ascending).
+  if (!fits(stsc, 8, 0, 1)) throw bad();
   const sc = body(stsc);
   const runs = buf.readUInt32BE(sc + 4);
-  const perChunk: { first: number; samples: number }[] = [];
+  if (!fits(stsc, 8, runs, 12)) throw bad();
+  const runFirst = (i: number) => buf.readUInt32BE(sc + 8 + i * 12);
+  const runSamples = (i: number) => buf.readUInt32BE(sc + 12 + i * 12);
   for (let i = 0; i < runs; i++) {
-    perChunk.push({
-      first: buf.readUInt32BE(sc + 8 + i * 12),
-      samples: buf.readUInt32BE(sc + 12 + i * 12),
-    });
+    if (runFirst(i) < 1 || (i > 0 && runFirst(i) <= runFirst(i - 1))) throw bad();
   }
+
+  const zero = (from: number, to: number) => {
+    const a = Math.max(0, from);
+    const b = Math.min(buf.length, to);
+    if (a < b) buf.fill(0, a, b);
+  };
   let sample = 0;
-  for (let chunk = 1; chunk <= offsets.length && sample < sampleCount; chunk++) {
-    let samples = 0;
-    for (const r of perChunk) if (r.first <= chunk) samples = r.samples;
-    let pos = offsets[chunk - 1]!;
-    for (let k = 0; k < samples && sample < sampleCount; k++, sample++) {
+  let run = -1; // the run the current chunk belongs to (none before the first run starts)
+  for (let chunk = 1; chunk <= chunkCount && sample < sampleCount; chunk++) {
+    while (run + 1 < runs && runFirst(run + 1) <= chunk) run++;
+    const samples = run < 0 ? 0 : Math.min(runSamples(run), sampleCount - sample);
+    if (!samples) continue;
+    const pos = offsetOf(chunk - 1);
+    if (fixed) {
+      // One range for the whole chunk instead of one step per sample.
+      zero(pos, pos + samples * fixed);
+      sample += samples;
+      continue;
+    }
+    let at = pos;
+    for (let k = 0; k < samples; k++, sample++) {
       const len = sizeOf(sample);
-      if (pos >= 0 && pos + len <= buf.length) buf.fill(0, pos, pos + len);
-      pos += len;
+      if (at >= 0 && at + len <= buf.length) buf.fill(0, at, at + len);
+      at += len;
     }
   }
 }

@@ -6,6 +6,21 @@ cd /opt/jaxside
 set -a; . ./.env; set +a
 STAMP=$(date -u +%Y-%m-%dT%H%MZ)
 
+# Security review 2026-12-05: backups are written with their own key, which can only add files
+# to the backups bucket (iam-backup-policy.json). It lives in backup.env, which the containers
+# never load, and the app's key loses access to backups. Until backup.env exists, the app's
+# key is used as before.
+BK_ID="$S3_ACCESS_KEY"
+BK_SECRET="$S3_SECRET_KEY"
+if [ -f ./backup.env ]; then
+  # shellcheck disable=SC1091
+  set -a; . ./backup.env; set +a
+  BK_ID="$BACKUP_S3_ACCESS_KEY"
+  BK_SECRET="$BACKUP_S3_SECRET_KEY"
+else
+  echo "note: no backup.env yet, so this backup used the app's storage key" >&2
+fi
+
 # D275: each run is recorded for the dashboard and its alerts ("JobRun"). Recording never
 # changes the backup's own result.
 record() {
@@ -19,7 +34,7 @@ record() {
 trap 'record false "backup $STAMP failed (exit $?, line $LINENO)"' ERR
 
 docker compose exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc \
-  | docker run --rm -i -e AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY" -e AWS_SECRET_ACCESS_KEY="$S3_SECRET_KEY" \
+  | docker run --rm -i -e AWS_ACCESS_KEY_ID="$BK_ID" -e AWS_SECRET_ACCESS_KEY="$BK_SECRET" \
       -e AWS_DEFAULT_REGION="$S3_REGION" amazon/aws-cli:2.31.6 \
       s3 cp - "s3://$S3_BUCKET_BACKUPS/db/jax_staging-$STAMP.dump" --only-show-errors
 record true "jax_staging-$STAMP.dump"

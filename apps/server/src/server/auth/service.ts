@@ -22,7 +22,7 @@ import { sendSafely } from '../mail/mailer';
 import { passwordResetEmail, registrationAttemptEmail, verificationEmail } from '../mail/templates';
 import { decryptUserEmail, emailIndex, encryptedEmailFields } from '../crypto/field-encryption';
 import { uuidv7 } from '../crypto/uuid';
-import { assertUnder, enforce, hit } from '../rate-limit';
+import { assertUnder, enforce, hit, peek } from '../rate-limit';
 import { meView } from '../profiles';
 import {
   burnPasswordCheck,
@@ -155,10 +155,22 @@ export async function consumeEmailCode(
     windowSeconds: 15 * 60,
   };
   await assertUnder(ipRule, now);
+  // Security review 2026-12-05: wrong guesses also count per account for a day, across IPs and
+  // across fresh codes. Over the cap every guess is simply "incorrect" (no 429), so the reply
+  // is the same as for an address with no account.
+  const accountKey = userId ? `code-fail:user:${userId}` : null;
   const fail = async () => {
     await hit(ipRule.key, ipRule.windowSeconds, now);
+    if (accountKey) await hit(accountKey, 86_400, now);
     return INVALID_CODE();
   };
+  if (
+    accountKey &&
+    (await peek(accountKey, 86_400, now)) >=
+      (await getConfig('rateLimit.codeAttempt.perDayPerAccount'))
+  ) {
+    throw await fail();
+  }
 
   const maxAttempts = await getConfig('emailCode.maxAttempts');
   const row = userId

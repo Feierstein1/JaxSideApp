@@ -147,6 +147,74 @@ describe('checking a video (D102)', () => {
   });
 });
 
+describe('crafted sample tables (security review 2026-12-05)', () => {
+  /** A video whose metadata track has `n` chunks and `n` chunk runs that never match. */
+  function craftedTables(n: number, opts: { stscRuns?: number } = {}) {
+    const runs = Buffer.alloc(n * 12);
+    for (let i = 0; i < n; i++) runs.writeUInt32BE(n + 10 + i, i * 12); // ascending, 0 samples
+    const table = box(
+      'stbl',
+      box('stsz', u32(0), u32(0), u32(1), u32(1)),
+      box('stsc', u32(0), u32(opts.stscRuns ?? n), runs),
+      box('stco', u32(0), u32(n), Buffer.alloc(n * 4)),
+    );
+    const meta = box('trak', tkhd(0, 0), box('mdia', hdlr('mebx'), box('minf', table)));
+    const ftyp = box('ftyp', Buffer.from('isom'), u32(0));
+    const moov = box('moov', mvhd(8000), trak('vide', 0, 0, 1080, 1920), meta);
+    return Buffer.concat([ftyp, moov, box('mdat', PICTURE)]);
+  }
+
+  it('cleans a huge sample table in time proportional to its size', async () => {
+    // 200,000 chunks × 200,000 runs: the old nested loop took minutes on this 3 MB file;
+    // a 25 MB one froze the server for close to an hour.
+    const started = Date.now();
+    await expect(processVideo(craftedTables(200_000), 30)).resolves.toMatchObject({
+      mimeType: 'video/mp4',
+    });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it('blanks padding boxes, so nothing can ride along in them', async () => {
+    const input = video({ brand: 'isom' });
+    const ftypLen = input.readUInt32BE(0);
+    const hidden = box('skip', Buffer.from('<script>payload</script>'));
+    // A padding box between ftyp and moov; offsets after it shift, which the cleaner never reads
+    // for picture tracks, so only the padding matters here.
+    const withPad = Buffer.concat([input.subarray(0, ftypLen), hidden, input.subarray(ftypLen)]);
+    const out = await processVideo(withPad, 30);
+    expect(out.data.toString('latin1')).not.toContain('payload');
+    expect(out.data.length).toBe(withPad.length);
+  });
+
+  it('refuses a table that claims more entries than its box holds', async () => {
+    await expect(
+      processVideo(craftedTables(10, { stscRuns: 4_000_000_000 }), 30),
+    ).rejects.toMatchObject({ status: 422 });
+  });
+
+  it('zeroes fixed-size samples a chunk at a time', async () => {
+    // One chunk of 3 fixed 10-byte samples of metadata, right after the picture.
+    const ftyp = box('ftyp', Buffer.from('isom'), u32(0));
+    const build = (mdatAt: number) => {
+      const at = mdatAt + 8 + PICTURE.length;
+      const table = box(
+        'stbl',
+        box('stsz', u32(0), u32(10), u32(3)),
+        box('stsc', u32(0), u32(1), u32(1), u32(3), u32(1)),
+        box('stco', u32(0), u32(1), u32(at)),
+      );
+      const meta = box('trak', tkhd(0, 0), box('mdia', hdlr('mebx'), box('minf', table)));
+      return box('moov', mvhd(8000), trak('vide', mdatAt + 8, PICTURE.length, 1080, 1920), meta);
+    };
+    const moov = build(ftyp.length + build(0).length);
+    const secret = Buffer.from('+30.3149-081.6853/ here!!!!!!!'); // 30 bytes
+    const input = Buffer.concat([ftyp, moov, box('mdat', PICTURE, secret)]);
+    const out = await processVideo(input, 30);
+    expect(out.data.includes(PICTURE)).toBe(true);
+    expect(out.data.toString('latin1')).not.toContain('+30.3149');
+  });
+});
+
 describe('video posts (D102)', () => {
   it('upload → post (no caption needed) → Video tab; one kind of attachment per post', async () => {
     const up = await upload(video());
