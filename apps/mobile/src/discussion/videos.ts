@@ -1,6 +1,9 @@
+import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import type { VideoView } from '@jax/shared';
 import { ApiRequestError } from '@/api/client';
+import { showAlert } from '@/dialog';
+import { settleModal } from '@/modal-settle';
 import { postRawFile } from './photos';
 
 /** D102: video posts: up to 30 seconds and 25 MB, uploaded as recorded (no processing). */
@@ -11,10 +14,37 @@ export type UploadedVideo = Omit<VideoView, 'url'> & { url: string };
 
 /** Pick from the library (`record: false`) or record with the camera. Null if cancelled. */
 export async function pickVideo(record: boolean) {
-  const perm = record
-    ? await ImagePicker.requestCameraPermissionsAsync()
-    : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return null;
+  try {
+    return await openVideoPicker(record);
+  } catch {
+    showAlert(
+      record ? 'Couldn’t open the camera' : 'Couldn’t open your videos',
+      'Please try again.',
+      undefined,
+      { icon: 'videocam-outline', tone: 'warning' },
+    );
+    return null;
+  }
+}
+
+async function openVideoPicker(record: boolean) {
+  // iPhone: the system library picker needs no permission; only the camera asks.
+  if (record) {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      showAlert(
+        'Camera needed',
+        'Allow camera access in Settings to record a video.',
+        undefined,
+        { icon: 'videocam-off-outline', tone: 'warning' },
+      );
+      return null;
+    }
+  } else if (Platform.OS !== 'ios') {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return null;
+  }
+  await settleModal();
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['videos'],
     videoMaxDuration: VIDEO_MAX_SECONDS,

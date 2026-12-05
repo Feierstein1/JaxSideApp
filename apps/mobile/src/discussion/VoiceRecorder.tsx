@@ -12,6 +12,7 @@ import { DARK, VOICE_MAX_SECONDS } from '@jax/shared';
 import { ApiRequestError } from '@/api/client';
 import { clock } from '@/format';
 import { Text } from '@/text';
+import { settleModal } from '@/modal-settle';
 import { postRawFile } from './photos';
 import { VoicePlayer } from './VoicePlayer';
 import { showAlert } from '@/dialog';
@@ -59,6 +60,7 @@ export function VoiceRecorder({
   async function start() {
     setError(undefined);
     if (!(await ensureGuide('voice'))) return; // D104
+    await settleModal();
     const perm = await requestRecordingPermissionsAsync();
     if (!perm.granted) {
       showAlert(
@@ -72,9 +74,15 @@ export function VoiceRecorder({
       );
       return;
     }
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record({ forDuration: VOICE_MAX_SECONDS });
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record({ forDuration: VOICE_MAX_SECONDS });
+    } catch {
+      // iPhone can refuse to start (another app using the mic, a call): say so, don't go quiet.
+      setError('Couldn’t start recording. Close other apps using the microphone and try again.');
+      return;
+    }
     setSeconds(0);
     setState('recording');
     timer.current = setInterval(() => {

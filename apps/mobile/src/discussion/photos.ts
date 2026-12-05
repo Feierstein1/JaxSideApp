@@ -1,11 +1,13 @@
 import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import type { PhotoView } from '@jax/shared';
 import { API_BASE_URL } from '@/api';
 import { ApiRequestError, INSTALLATION_HEADER } from '@/api/client';
 import { installationStore, secureTokenStore } from '@/auth/secure-token-store';
 import { showAlert } from '@/dialog';
+import { settleModal } from '@/modal-settle';
 import { shrinkTo } from './photo-size';
 
 /**
@@ -23,8 +25,26 @@ export type Uploaded = Pick<PhotoView, 'id' | 'width' | 'height' | 'url'>;
  * a square crop (profile photo) is always a single photo.
  */
 export async function pickPhotos(opts: { square?: boolean; limit?: number } = {}) {
-  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return [];
+  try {
+    return await openPhotoPicker(opts);
+  } catch {
+    // Never leave the button looking dead: say what happened.
+    showAlert('Couldn’t open your photos', 'Please try again.', undefined, {
+      icon: 'images-outline',
+      tone: 'warning',
+    });
+    return [];
+  }
+}
+
+async function openPhotoPicker(opts: { square?: boolean; limit?: number }) {
+  // iPhone: the system photo picker needs no permission, and it works even if photo access was
+  // declined. Asking first only added a step that could fail. Android still asks.
+  if (Platform.OS !== 'ios') {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return [];
+  }
+  await settleModal();
   const limit = opts.square ? 1 : Math.max(1, opts.limit ?? 1);
   const r = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],

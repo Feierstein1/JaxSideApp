@@ -10,6 +10,9 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.jaxside.app",
+      "infoPlist": {
+        "UIDesignRequiresCompatibility": true
+      },
       "config": {
         "usesNonExemptEncryption": false
       }

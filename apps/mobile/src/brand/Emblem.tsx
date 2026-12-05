@@ -169,8 +169,8 @@ export function Wordmark({ fontSize, fill }: { fontSize: number; fill: Animated.
   const [width, setWidth] = useState(0);
   const name = (dim: boolean) => (
     <Text style={{ fontFamily: FONT.brand, fontSize, lineHeight: fontSize * 1.2 }}>
-      <Text style={{ color: dim ? DARK.raised : DARK.accent }}>JAX</Text>
-      <Text style={{ color: dim ? DARK.raised : DARK.text }}>SIDE</Text>
+      <Text style={{ color: dim ? DARK.border : DARK.accent }}>JAX</Text>
+      <Text style={{ color: dim ? DARK.border : DARK.text }}>SIDE</Text>
     </Text>
   );
   const shown =

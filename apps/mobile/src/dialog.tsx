@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DARK } from '@jax/shared';
 import { haptic, useReducedMotion } from './motion';
+import { settleModal } from './modal-settle';
 import { Text } from './text';
 import { RADIUS, SPACE, TYPE, elevation } from './tokens';
 import type { IconName } from './ui';
@@ -79,7 +80,8 @@ export function showMenu(title: string, items: MenuItem[]) {
 function close(after?: () => void) {
   queue = queue.slice(1);
   emit();
-  after?.();
+  // iPhone: an action that opens something native waits until this pop-up has closed.
+  if (after) void settleModal().then(after);
 }
 
 function subscribe(l: () => void) {

@@ -7,6 +7,7 @@ import { DARK, GUIDES, type GuideKey, type GuidePageKind } from '@jax/shared';
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
 import { haptic, useReducedMotion } from '@/motion';
+import { settleModal } from '@/modal-settle';
 import { Text } from '@/text';
 import { RADIUS, SPACE, TYPE } from '@/tokens';
 
@@ -106,6 +107,8 @@ async function ensureGuideOnce(key: GuideKey): Promise<boolean> {
     return true; // can't check right now: don't block the action
   }
   const ok = await showGuide(key);
+  // iPhone: let the guide finish sliding away before the caller opens a picker or permission box.
+  await settleModal();
   // Finished, or closed a second time: never again (D162).
   if (ok || (await closedBefore(key).catch(() => false))) await markSeen(key);
   return ok;
