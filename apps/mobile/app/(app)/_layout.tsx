@@ -13,6 +13,7 @@ import { LocationGate } from '@/location/LocationGate';
 import { haptic } from '@/motion';
 import { FONT } from '@/text';
 import { stopMedia } from '@/discussion/media-focus';
+import { log } from '@/diag';
 import { useIdleReset } from '@/idle-reset';
 import { headerOptions, type IconName } from '@/ui';
 
@@ -101,6 +102,7 @@ export default function AppLayout() {
   const here = segments.join('/');
   useEffect(() => {
     stopMedia();
+    log('screen', here);
   }, [here]);
   // D104: once, the first time a guest gets in.
   useEffect(() => {

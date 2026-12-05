@@ -15,7 +15,6 @@ import {
   Image,
   Keyboard,
   LayoutAnimation,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -36,6 +35,7 @@ import { Bell } from './social/Bell';
 import { FriendsButton } from './social/FriendsButton';
 import { MessagesButton } from './social/MessagesButton';
 import { showMenu, type MenuItem } from './dialog';
+import { Overlay } from './overlay';
 import { haptic, useReducedMotion } from './motion';
 import { DecoBox, StepEdge } from './deco';
 import { FONT, Text, TextInput } from './text';
@@ -515,7 +515,8 @@ export function Button({
       {/* D131: one line; shrinks a little rather than wrapping in a narrow button. */}
       <Text
         numberOfLines={1}
-        adjustsFontSizeToFit
+        // D293: Android only; on iPhone, auto-shrinking text inside a button can re-measure forever.
+        adjustsFontSizeToFit={Platform.OS === 'android'}
         minimumFontScale={0.85}
         style={{ color: look.text, fontWeight: '800', fontSize: size === 'sm' ? 14 : 16 }}
       >
@@ -1259,13 +1260,7 @@ export function Sheet({
   }, [open, reduced, slide]);
 
   return (
-    <Modal
-      visible={open}
-      animationType="fade"
-      transparent
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
+    <Overlay visible={open} onRequestClose={onClose}>
       <View ref={rootRef} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: DARK.scrim }]}
@@ -1324,7 +1319,7 @@ export function Sheet({
         </Animated.View>
         <View style={{ height: keyboard }} />
       </View>
-    </Modal>
+    </Overlay>
   );
 }
 

@@ -4,6 +4,7 @@ import type { VideoView } from '@jax/shared';
 import { ApiRequestError } from '@/api/client';
 import { showAlert } from '@/dialog';
 import { settleModal } from '@/modal-settle';
+import { log } from '@/diag';
 import { postRawFile } from './photos';
 
 /** D102: video posts: up to 30 seconds and 25 MB, uploaded as recorded (no processing). */
@@ -15,8 +16,12 @@ export type UploadedVideo = Omit<VideoView, 'url'> & { url: string };
 /** Pick from the library (`record: false`) or record with the camera. Null if cancelled. */
 export async function pickVideo(record: boolean) {
   try {
-    return await openVideoPicker(record);
-  } catch {
+    log('picker', record ? 'camera open' : 'videos open');
+    const out = await openVideoPicker(record);
+    log('picker', `video done ${out ? 'picked' : 'none'}`);
+    return out;
+  } catch (e) {
+    log('picker', `video FAILED ${e instanceof Error ? e.message : String(e)}`);
     showAlert(
       record ? 'Couldn’t open the camera' : 'Couldn’t open your videos',
       'Please try again.',

@@ -16,7 +16,7 @@ export default function PlacesLayout() {
       <Stack.Screen name="suggest" options={{ title: 'Suggest a place' }} />
       <Stack.Screen name="edit" options={{ title: 'Suggest an edit' }} />
       <Stack.Screen name="owner"options={{ title: 'Business owners' }} />
-      <Stack.Screen name="compose" options={{ title: 'New post', presentation: 'modal' }} />
+      <Stack.Screen name="compose" options={{ title: 'New post', animation: 'slide_from_bottom' }} />
     </Stack>
   );
 }

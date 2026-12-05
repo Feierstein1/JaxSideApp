@@ -31,6 +31,11 @@
     "production": {
       "ios": {
         "ascAppId": "6841117888"
+      },
+      "android": {
+        "serviceAccountKeyPath": "./secrets/play-service-account.json",
+        "track": "internal",
+        "releaseStatus": "completed"
       }
     }
   }

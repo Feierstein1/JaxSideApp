@@ -15,7 +15,7 @@ export default function TopicsLayout() {
       <Stack.Screen name="topic/[id]" options={{ title: 'Topic' }} />
       <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
       <Stack.Screen name="new" options={{ title: 'Start a topic' }} />
-      <Stack.Screen name="compose" options={{ title: 'New post', presentation: 'modal' }} />
+      <Stack.Screen name="compose" options={{ title: 'New post', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="polls" options={{ title: 'Polls' }} />
       <Stack.Screen name="poll/[id]" options={{ title: 'Poll' }} />
       <Stack.Screen name="suggest-poll" options={{ title: 'Suggest a poll' }} />

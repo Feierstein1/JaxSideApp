@@ -1,10 +1,12 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DARK } from '@jax/shared';
 import { haptic, useReducedMotion } from './motion';
 import { settleModal } from './modal-settle';
+import { Overlay } from './overlay';
+import { log } from './diag';
 import { Text } from './text';
 import { RADIUS, SPACE, TYPE, elevation } from './tokens';
 import type { IconName } from './ui';
@@ -104,6 +106,7 @@ export function DialogHost() {
 
   useEffect(() => {
     if (!current) return;
+    log('dialog', `${current.kind}: ${current.title}`);
     if (current.kind === 'alert' && current.tone === 'danger') haptic.warn();
     anim.setValue(reduced ? 1 : 0);
     if (!reduced) {
@@ -127,13 +130,7 @@ export function DialogHost() {
   }
 
   return (
-    <Modal
-      visible={!!current}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={dismiss}
-    >
+    <Overlay visible={!!current} onRequestClose={dismiss}>
       {current ? (
         <View
           style={{
@@ -155,7 +152,7 @@ export function DialogHost() {
           )}
         </View>
       ) : null}
-    </Modal>
+    </Overlay>
   );
 }
 

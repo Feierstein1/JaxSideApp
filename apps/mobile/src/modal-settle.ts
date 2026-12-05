@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
  * the button looks dead and the app seems frozen. Wait for the pop-up to finish closing
  * before opening anything native. Android has no such limit.
  */
-const IOS_MODAL_CLOSE_MS = 600;
+const IOS_MODAL_CLOSE_MS = 150;
 
 export const settleModal = (): Promise<void> =>
   Platform.OS === 'ios'

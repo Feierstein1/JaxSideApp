@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Modal, View } from 'react-native';
+import { View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DARK } from '@jax/shared';
 import { api, onMaintenance } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
 import { Text } from '@/text';
+import { Overlay } from '@/overlay';
 import { SPACE, TYPE } from '@/tokens';
 
 /** D246: how often the maintenance screen asks whether it is over. */
@@ -52,14 +53,7 @@ export function MaintenanceGate() {
   }, [shown, refresh]);
 
   return (
-    <Modal
-      visible={shown !== null}
-      animationType="fade"
-      presentationStyle="fullScreen"
-      statusBarTranslucent
-      // Back does nothing: the only way out is the switch going off.
-      onRequestClose={() => undefined}
-    >
+    <Overlay visible={shown !== null} layer={20} onRequestClose={() => undefined}>
       <View
         style={{
           flex: 1,
@@ -80,6 +74,6 @@ export function MaintenanceGate() {
             : 'Please check back soon.'}
         </Text>
       </View>
-    </Modal>
+    </Overlay>
   );
 }

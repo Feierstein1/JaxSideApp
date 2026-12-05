@@ -13,6 +13,7 @@ import { ApiRequestError } from '@/api/client';
 import { clock } from '@/format';
 import { Text } from '@/text';
 import { settleModal } from '@/modal-settle';
+import { log } from '@/diag';
 import { postRawFile } from './photos';
 import { VoicePlayer } from './VoicePlayer';
 import { showAlert } from '@/dialog';
@@ -78,11 +79,13 @@ export function VoiceRecorder({
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record({ forDuration: VOICE_MAX_SECONDS });
-    } catch {
+    } catch (e) {
+      log('voice', `start FAILED ${e instanceof Error ? e.message : String(e)}`);
       // iPhone can refuse to start (another app using the mic, a call): say so, don't go quiet.
       setError('Couldn’t start recording. Close other apps using the microphone and try again.');
       return;
     }
+    log('voice', 'recording');
     setSeconds(0);
     setState('recording');
     timer.current = setInterval(() => {

@@ -1,13 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DARK, GUIDES, type GuideKey, type GuidePageKind } from '@jax/shared';
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthContext';
-import { haptic, useReducedMotion } from '@/motion';
+import { haptic } from '@/motion';
 import { settleModal } from '@/modal-settle';
+import { log } from '@/diag';
+import { Overlay } from '@/overlay';
 import { Text } from '@/text';
 import { RADIUS, SPACE, TYPE } from '@/tokens';
 
@@ -106,7 +108,9 @@ async function ensureGuideOnce(key: GuideKey): Promise<boolean> {
   } catch {
     return true; // can't check right now: don't block the action
   }
+  log('guide', `show ${key}`);
   const ok = await showGuide(key);
+  log('guide', `${key} ${ok ? 'done' : 'closed'}`);
   // iPhone: let the guide finish sliding away before the caller opens a picker or permission box.
   await settleModal();
   // Finished, or closed a second time: never again (D162).
@@ -142,7 +146,6 @@ export function GuideHost() {
     () => current,
   );
   const [page, setPage] = useState(0);
-  const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   useEffect(() => setPage(0), [req]);
   if (!req) return null;
@@ -158,12 +161,7 @@ export function GuideHost() {
   };
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType={reduced ? 'none' : 'slide'}
-      onRequestClose={() => finish(false)}
-    >
+    <Overlay visible onRequestClose={() => finish(false)}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: DARK.scrim }}>
         <View
           style={{
@@ -271,6 +269,6 @@ export function GuideHost() {
           </View>
         </View>
       </View>
-    </Modal>
+    </Overlay>
   );
 }

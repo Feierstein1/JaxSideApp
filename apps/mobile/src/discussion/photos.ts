@@ -8,6 +8,7 @@ import { ApiRequestError, INSTALLATION_HEADER } from '@/api/client';
 import { installationStore, secureTokenStore } from '@/auth/secure-token-store';
 import { showAlert } from '@/dialog';
 import { settleModal } from '@/modal-settle';
+import { log } from '@/diag';
 import { shrinkTo } from './photo-size';
 
 /**
@@ -26,8 +27,12 @@ export type Uploaded = Pick<PhotoView, 'id' | 'width' | 'height' | 'url'>;
  */
 export async function pickPhotos(opts: { square?: boolean; limit?: number } = {}) {
   try {
-    return await openPhotoPicker(opts);
-  } catch {
+    log('picker', 'photos open');
+    const out = await openPhotoPicker(opts);
+    log('picker', `photos done ${out.length}`);
+    return out;
+  } catch (e) {
+    log('picker', `photos FAILED ${e instanceof Error ? e.message : String(e)}`);
     // Never leave the button looking dead: say what happened.
     showAlert('Couldn’t open your photos', 'Please try again.', undefined, {
       icon: 'images-outline',
@@ -113,14 +118,17 @@ export async function postRawFile<T>(path: string, uri: string, contentType: str
   if (installation) headers[INSTALLATION_HEADER] = installation;
   let res: { status: number; body: string };
   try {
+    log('upload', `start ${path}`);
     res = await uploadAsync(`${API_BASE_URL}${path}`, uri, {
       httpMethod: 'POST',
       uploadType: FileSystemUploadType.BINARY_CONTENT,
       headers,
     });
-  } catch {
+  } catch (e) {
+    log('upload', `FAILED ${e instanceof Error ? e.message : String(e)}`);
     throw new ApiRequestError(0, 'NETWORK', 'Could not reach the server. Check your connection.');
   }
+  log('upload', `done ${res.status}`);
   let json: { error?: { code?: string; message?: string } } = {};
   try {
     json = JSON.parse(res.body);

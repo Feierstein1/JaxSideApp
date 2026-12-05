@@ -1,10 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   FlatList,
   Image,
-  Modal,
   Pressable,
-  StatusBar,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -12,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DARK, type PhotoView } from '@jax/shared';
 import { Text } from '@/text';
+import { Overlay } from '@/overlay';
 import { photoUri } from './photos';
 
 /**
@@ -33,17 +32,12 @@ export function PhotoViewer({
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(start ?? 0);
   const open = start !== null;
+  useEffect(() => {
+    if (start !== null) setIndex(start);
+  }, [start]);
 
   return (
-    <Modal
-      visible={open}
-      animationType="fade"
-      transparent
-      statusBarTranslucent
-      onRequestClose={onClose}
-      onShow={() => setIndex(start ?? 0)}
-    >
-      <StatusBar barStyle="light-content" />
+    <Overlay visible={open} onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: DARK.shadow }}>
         {open ? (
           <FlatList
@@ -129,6 +123,6 @@ export function PhotoViewer({
           </View>
         ) : null}
       </View>
-    </Modal>
+    </Overlay>
   );
 }

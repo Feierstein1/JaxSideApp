@@ -30,6 +30,7 @@ import { categoryIcon } from '@/places/PlaceHeader';
 import { social } from '@/social/api';
 import { Text, TextInput } from '@/text';
 import { showAlert } from '@/dialog';
+import { shareDiagnostics } from '@/diag';
 import { GUTTER, RADIUS, SPACE, TYPE } from '@/tokens';
 import {
   Button,
@@ -675,6 +676,12 @@ function Help() {
     <ListGroup title="Help">
       <ListRow icon="school-outline" label="Community rules" href="/account/rules" />
       <ListRow icon="chatbubbles-outline" label="Contact us" href="/account/contact" />
+      {/* D293: if something freezes, this shares the app's activity trail (no personal data). */}
+      <ListRow
+        icon="bug-outline"
+        label="Send diagnostics"
+        onPress={() => void shareDiagnostics().catch(() => undefined)}
+      />
     </ListGroup>
   );
 }

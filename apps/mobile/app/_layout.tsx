@@ -17,10 +17,14 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { VerifyEmailGate } from '@/auth/VerifyEmailGate';
 import { DialogHost } from '@/dialog';
 import { GuideHost } from '@/guides/guide';
+import { OverlayHost } from '@/overlay';
+import { startDiagnostics } from '@/diag';
 import { LoadingEmblem } from '@/brand/Emblem';
 import { MaintenanceGate } from '@/maintenance/MaintenanceGate';
 import { BOOT_TIMEOUT_MS, resetBoot, retryBoot, useBoot } from '@/boot';
 import { ErrorState } from '@/ui';
+
+startDiagnostics(); // D293
 
 /** D79: navigation colors match the dark theme, so no white flashes between screens. */
 const NAV_THEME = {
@@ -134,6 +138,8 @@ export default function RootLayout() {
           <GuideHost />
           {/* D246: in front of everything while the server is switched off. */}
           <MaintenanceGate />
+          {/* D293: pop-ups, sheets and gates are drawn here, in front of everything. */}
+          <OverlayHost />
         </AuthProvider>
       ) : (
         <View style={{ flex: 1, backgroundColor: DARK.bar }} />

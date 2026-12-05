@@ -1,7 +1,8 @@
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DARK } from '@jax/shared';
 import { Text } from '@/text';
+import { Overlay } from '@/overlay';
 import { SPACE, TYPE } from '@/tokens';
 import { Button, KeyboardSafeView } from '@/ui';
 import { useAuth } from './AuthContext';
@@ -19,14 +20,7 @@ export function VerifyEmailGate() {
   if (state.status !== 'signedIn') return null;
 
   return (
-    <Modal
-      visible={open}
-      animationType="fade"
-      presentationStyle="fullScreen"
-      statusBarTranslucent
-      // Back does nothing: the only ways out are confirming the email or signing out.
-      onRequestClose={() => undefined}
-    >
+    <Overlay visible={open} layer={10} onRequestClose={() => undefined}>
       <KeyboardSafeView style={{ flex: 1, backgroundColor: DARK.page }}>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: SPACE.lg }}
@@ -51,6 +45,6 @@ export function VerifyEmailGate() {
           />
         </ScrollView>
       </KeyboardSafeView>
-    </Modal>
+    </Overlay>
   );
 }
