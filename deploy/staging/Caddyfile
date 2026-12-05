@@ -1,6 +1,6 @@
-# D139 / D245: HTTPS for the app's API. Caddy gets and renews the certificates itself. One server
-# runs production (D245): api.jaxside.com for the launch builds, staging-api.jaxside.com kept for
-# the test builds already on phones, and the owner website's own block from sites/ (D226).
+# D139 / D245 / D293: HTTPS for the app's API. Caddy gets and renews the certificates itself.
+# One server: api.jaxside.com is production (store builds), staging-api.jaxside.com is the
+# separate staging stack (test builds, its own data), plus the owner website's block from sites/.
 
 (api) {
 	encode zstd gzip
@@ -19,8 +19,18 @@
 	# No access log: email links carry one-time tokens in their URLs.
 }
 
+# D293: staging is its own stack with its own database (deploy/staging-env/), reached as
+# "app-staging" on this network. Same rules as production (admin portal off the internet).
 staging-api.jaxside.com {
-	import api
+	encode zstd gzip
+	request_body {
+		max_size 30MB
+	}
+	@admin path /admin /admin/* /api/v1/admin/*
+	respond @admin 404
+	reverse_proxy app-staging:3000 {
+		header_up X-Forwarded-For {remote_host}
+	}
 }
 
 # D245: the launch address. Its DNS record must point here before this file is deployed

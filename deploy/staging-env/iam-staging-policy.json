@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StagingBucketsOnly",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": ["arn:aws:s3:::jaxside-stage-media", "arn:aws:s3:::jaxside-stage-quarantine"]
+    },
+    {
+      "Sid": "StagingObjectsOnly",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": ["arn:aws:s3:::jaxside-stage-media/*", "arn:aws:s3:::jaxside-stage-quarantine/*"]
+    },
+    {
+      "Sid": "SendEmail",
+      "Effect": "Allow",
+      "Action": ["ses:SendRawEmail", "ses:SendEmail"],
+      "Resource": "*",
+      "Condition": { "StringLike": { "ses:FromAddress": "staging@jaxside.com" } }
+    }
+  ]
+}

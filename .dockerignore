@@ -13,3 +13,4 @@ deploy/staging/secrets
 # The phone app isn't part of the server image; npm needs its package.json for the lockfile.
 apps/mobile
 !apps/mobile/package.json
+deploy/staging-env/secrets

@@ -58,3 +58,9 @@ deploy/staging/secrets/
 
 # Claude Code personal settings (not shared)
 .claude/settings.local.json
+
+# D293: staging stack settings (staging-api.jaxside.com)
+deploy/staging-env/secrets/
+
+# D293: Google Play upload key for eas submit (never committed)
+apps/mobile/secrets/

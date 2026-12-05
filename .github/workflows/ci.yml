@@ -1,0 +1,64 @@
+# D293: checks on every push to main and every pull request. A production deploy needs this
+# workflow green for the exact commit (scripts/release/ci-status.mjs, deploy/staging/deploy.sh).
+# Same steps as `npm run verify` on the PC, with the same local services (docker-compose.yml).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Throwaway settings for this run only: placeholders from .env.example plus fresh random
+      # keys. Nothing real (no server keys, no store keys) ever reaches CI.
+      - name: Test settings
+        run: |
+          cp .env.example .env
+          k32() { node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"; }
+          sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))")|" .env
+          sed -i "s|^ENCRYPTION_KEYS=.*|ENCRYPTION_KEYS=v1:$(k32)|" .env
+          sed -i "s|^EMAIL_INDEX_KEY=.*|EMAIL_INDEX_KEY=$(k32)|" .env
+
+      - name: Local services (Postgres + PostGIS, S3, Mailpit)
+        run: docker compose up -d --wait
+
+      - name: Install
+        run: npm ci
+
+      - name: Production guard rules
+        run: node scripts/guard/prod-guard.test.mjs
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Server production build
+        run: npm run build -w @jax/server
+
+      - name: Service logs (on failure)
+        if: failure()
+        run: docker compose logs --tail 100

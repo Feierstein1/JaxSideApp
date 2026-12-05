@@ -1,0 +1,67 @@
+# D293: the STAGING stack — its own database and app, on the same Lightsail box as production
+# (/opt/jaxside-staging, compose project "jaxside-staging"). staging-api.jaxside.com reaches it
+# through production's Caddy, which is why the app also joins production's network under the
+# name "app-staging". The staging database is on staging's own network only: production can't
+# see it and staging can't see production's.
+#
+# Deployed by: bash deploy/staging/deploy.sh staging [--env]
+# Settings: /opt/jaxside-staging/.env (from git-ignored deploy/staging-env/secrets/staging.env):
+# its own keys, its own buckets, never production's.
+name: jaxside-staging
+
+services:
+  db-staging:
+    image: postgis/postgis:17-3.5
+    env_file: .env
+    command:
+      # Small: staging holds test data only and must leave production its memory.
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=192MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_connections=20
+      - -c
+      - statement_timeout=30s
+    volumes:
+      - pgdata-staging:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    networks: [staging]
+
+  app-staging:
+    build:
+      context: ./src
+      dockerfile: apps/server/Dockerfile
+    image: jaxside-server:staging
+    env_file: .env
+    volumes:
+      - ./.env:/app/.env:ro
+      - ./data/map:/app/apps/server/data/map:ro
+    depends_on:
+      db-staging:
+        condition: service_healthy
+    # A runaway staging build or test can't starve production.
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+    networks:
+      staging: {}
+      production:
+        aliases: [app-staging]
+
+networks:
+  staging: {}
+  production:
+    name: jaxside_default
+    external: true
+
+volumes:
+  pgdata-staging:

@@ -22,6 +22,7 @@ Location-verified, pseudonymous social network for Jacksonville, FL (iOS/Android
 - Public responses go through public serializers only. Never return email, birth year, password hash, enforcement notes, or precise coordinates.
 - No secrets in git. `.env.example` holds placeholders only.
 - No public deployment and no paid services without explicit user approval.
+- Production (deploys, rollbacks, SSH/SQL on the server, production phone updates, store builds/submits) only with Kenny's approval each time; staging first. Pipeline and rules: [docs/RELEASE.md](docs/RELEASE.md) (D293).
 - Don't build out-of-scope features (see the tracker's "Out of Scope" section).
 
 ## Other JaxSide repos (D184)
