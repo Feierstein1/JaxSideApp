@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Keyboard, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DARK } from '@jax/shared';
@@ -107,6 +107,7 @@ export function DialogHost() {
   useEffect(() => {
     if (!current) return;
     log('dialog', `${current.kind}: ${current.title}`);
+    Keyboard.dismiss(); // D296: the keyboard would cover the buttons
     if (current.kind === 'alert' && current.tone === 'danger') haptic.warn();
     anim.setValue(reduced ? 1 : 0);
     if (!reduced) {

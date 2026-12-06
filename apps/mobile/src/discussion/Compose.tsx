@@ -67,9 +67,13 @@ export function Compose({
   const guideKey = target.kind === 'general' ? 'areaPost' : 'placePost';
 
   // D104: the first post of each kind shows its guide; closing it leaves Compose.
+  // D296: the text box takes focus only after the guide is done: with the keyboard already up
+  // on iPhone it covered the guide's Next button and nothing could be tapped.
+  const [guideDone, setGuideDone] = useState(false);
   useEffect(() => {
     void ensureGuide(guideKey).then((ok) => {
       if (!ok) router.back();
+      else setGuideDone(true);
     });
   }, [guideKey]);
 
@@ -172,6 +176,7 @@ export function Compose({
       }}
     >
       <TextInput
+        key={guideDone ? 'ready' : 'waiting'}
         accessibilityLabel={mode === 'text' ? 'Post text' : 'Caption'}
         placeholder={
           mode !== 'text'
@@ -186,7 +191,7 @@ export function Compose({
         onChangeText={setBody}
         maxLength={POST_MAX}
         multiline
-        autoFocus={mode === 'text'}
+        autoFocus={mode === 'text' && guideDone}
         textAlignVertical="top"
         style={{
           fontSize: mode === 'text' ? 18 : 16,

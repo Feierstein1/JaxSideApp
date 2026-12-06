@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -39,6 +39,8 @@ function next() {
 }
 
 function showGuide(key: GuideKey, review = false): Promise<boolean> {
+  // D296: a keyboard that is up would cover the guide's buttons.
+  Keyboard.dismiss();
   return new Promise((resolve) => {
     waiting.push({ key, review, resolve });
     if (!current) next();
