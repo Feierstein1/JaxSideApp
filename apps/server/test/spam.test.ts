@@ -18,7 +18,6 @@ const reading = () => ({ ...HERE, accuracyMeters: 10, timestamp: Date.now() - 2_
 const DAY = 86_400_000;
 
 let token: string;
-let userId: string;
 
 const post = (body: string) =>
   call(postsPOST as H, 'POST', { token, body: { reading: reading(), body } });
@@ -37,7 +36,6 @@ beforeEach(async () => {
     emailVerifiedAt: new Date(),
     createdAt: new Date(Date.now() - 7 * DAY),
   });
-  userId = u.id;
   token = (await createSession(u.id, 'MOBILE')).token;
 });
 

@@ -8,7 +8,7 @@ const ASK = [
   'bash deploy/production/deploy.sh --yes',
   'ssh -i ~/.ssh/jaxside-staging.pem ubuntu@34.197.165.101 "free -m"',
   'scp -i key file ubuntu@34.197.165.101:/opt/jaxside/',
-  "Set-Location 'C:\\Users\\kenfe\\Projects\\JaxApp'; npm run update:production -w @jax/mobile -- \"Fix\"",
+  'Set-Location \'C:\\Users\\kenfe\\Projects\\JaxApp\'; npm run update:production -w @jax/mobile -- "Fix"',
   'node scripts/ota.mjs production "Fix"',
   'npx eas-cli update --channel production --platform android',
   'npx eas-cli build --platform ios --profile production',
@@ -34,7 +34,10 @@ const PASS = [
   'npm run update:staging -w @jax/mobile -- "Fix"',
   'npx eas-cli build --platform android --profile staging',
   'DATABASE_URL=postgresql://u:p@localhost:5433/jax_dev npx prisma migrate deploy',
-  'DATABASE_URL=postgresql://u:p@127.0.0.1:5433/jax_test npx prisma migrate reset --skip-seed'.replace('migrate reset', 'migrate status'),
+  'DATABASE_URL=postgresql://u:p@127.0.0.1:5433/jax_test npx prisma migrate reset --skip-seed'.replace(
+    'migrate reset',
+    'migrate status',
+  ),
   'aws s3 ls s3://jaxside-staging-backups',
   'aws lightsail get-instances',
   'aws iam list-users',
@@ -44,7 +47,17 @@ const PASS = [
 ];
 
 let failed = 0;
-for (const c of ASK) if (!check(c)) (failed++, console.error('should ASK :', c));
-for (const c of PASS) if (check(c)) (failed++, console.error('should PASS:', c, '→', check(c)));
+for (const c of ASK) {
+  if (!check(c)) {
+    failed++;
+    console.error('should ASK :', c);
+  }
+}
+for (const c of PASS) {
+  if (check(c)) {
+    failed++;
+    console.error('should PASS:', c, '→', check(c));
+  }
+}
 assert.equal(failed, 0, `${failed} guard case(s) wrong`);
 console.log(`prod-guard: ${ASK.length} ask + ${PASS.length} pass cases OK`);

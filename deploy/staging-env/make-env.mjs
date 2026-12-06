@@ -19,7 +19,8 @@ const prodFile = path.join(root, 'deploy/staging/secrets/staging.env');
 const awsFile = path.join(root, 'deploy/staging-env/secrets/aws.env');
 const outFile = path.join(root, 'deploy/staging-env/secrets/staging.env');
 
-if (existsSync(outFile)) throw new Error(`${outFile} exists; delete it first if you mean to replace it`);
+if (existsSync(outFile))
+  throw new Error(`${outFile} exists; delete it first if you mean to replace it`);
 if (!existsSync(awsFile)) {
   throw new Error(
     `Missing ${awsFile}: S3_ACCESS_KEY, S3_SECRET_KEY, SMTP_USER, SMTP_PASS of the jaxside-stage-app IAM user`,
@@ -41,7 +42,16 @@ for (const k of ['S3_ACCESS_KEY', 'S3_SECRET_KEY', 'SMTP_USER', 'SMTP_PASS']) {
 
 const b64 = () => randomBytes(32).toString('base64');
 const dbPassword = randomBytes(24).toString('base64url');
-const KEEP = ['NODE_ENV', 'LOG_LEVEL', 'TRUST_PROXY', 'POSTGRES_USER', 'SMTP_HOST', 'SMTP_PORT', 'BUSINESS_BASE_URL', 'BUSINESS_SITE_URL'];
+const KEEP = [
+  'NODE_ENV',
+  'LOG_LEVEL',
+  'TRUST_PROXY',
+  'POSTGRES_USER',
+  'SMTP_HOST',
+  'SMTP_PORT',
+  'BUSINESS_BASE_URL',
+  'BUSINESS_SITE_URL',
+];
 
 const env = {
   ...Object.fromEntries(KEEP.filter((k) => prod[k] !== undefined).map((k) => [k, prod[k]])),
@@ -78,4 +88,6 @@ writeFileSync(
     '\n',
   { mode: 0o600 },
 );
-console.log(`Wrote ${path.relative(root, outFile)} (${Object.keys(env).length} settings).`);
+process.stdout.write(
+  `Wrote ${path.relative(root, outFile)} (${Object.keys(env).length} settings).\n`,
+);
