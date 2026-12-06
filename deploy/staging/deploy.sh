@@ -161,7 +161,7 @@ if [ "$TARGET" = production ]; then
 fi
 
 # ---- 8. Ship, build, migrate, restart ----
-git archive --format=tar HEAD | gzip | $SSH "mkdir -p $DIR && rm -rf $DIR/src.new && mkdir -p $DIR/src.new && tar -xzf - -C $DIR/src.new && echo $REV > $DIR/src.new/REVISION"
+git archive --format=tar HEAD | gzip | $SSH "{ test -d $DIR || sudo install -d -o \$(id -un) -g \$(id -gn) $DIR; } && rm -rf $DIR/src.new && mkdir -p $DIR/src.new && tar -xzf - -C $DIR/src.new && echo $REV > $DIR/src.new/REVISION"
 # shellcheck disable=SC2086
 scp -i "$KEY" -q $FILES "$HOST:$DIR/"
 if [ "$ENV_UPLOAD" = 1 ]; then
