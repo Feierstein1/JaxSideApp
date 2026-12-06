@@ -64,7 +64,8 @@ const env = {
   S3_BUCKET_QUARANTINE: 'jaxside-stage-quarantine',
   SMTP_USER: aws.SMTP_USER,
   SMTP_PASS: aws.SMTP_PASS,
-  SMTP_FROM: '"JaxSide STAGING" <staging@jaxside.com>',
+  // Quoted whole, like production's: docker compose's env_file can't read a bare "<".
+  SMTP_FROM: '"JaxSide STAGING <staging@jaxside.com>"',
 };
 
 mkdirSync(path.dirname(outFile), { recursive: true });
