@@ -9,7 +9,7 @@
  *
  * Accounts are named demo_*, confirmed, and share one password (printed at the end). Photos
  * and a GIF are drawn here and go through the real upload pipeline (checked, re-encoded,
- * stored privately). Refuses to run in production.
+ * stored privately). Refuses to run in production (staging is fine, D293).
  */
 import sharp from 'sharp';
 import { normalizeUsername, profileColor } from '@jax/shared';
@@ -400,7 +400,10 @@ async function createChanges() {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === 'production') throw new Error('Dev only.');
+  // D293: the staging stack runs in production mode with its own test database; real
+  // production (api.jaxside.com) never gets demo people.
+  const staging = process.env.APP_BASE_URL === 'https://staging-api.jaxside.com';
+  if (process.env.NODE_ENV === 'production' && !staging) throw new Error('Dev and staging only.');
   if (args.includes('--remove')) await removeDemo();
   else if (args.includes('--changes')) await createChanges();
   else await createDemo();
