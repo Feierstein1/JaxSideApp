@@ -3240,6 +3240,8 @@ model EventImport {
   event       Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
 
   @@index([status, batch])
+  /// Deleting an event updates these rows (SET NULL); the index keeps that from reading the table.
+  @@index([eventId])
 }
 
 /// D290: a public calendar feed (.ics) JaxSide reads again every day. New events go to the
@@ -3297,4 +3299,6 @@ model EventOwnerRequest {
   user         User?              @relation("EventRequestsByUser", fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
+  /// Deleting an account updates these rows (SET NULL); see EventImport.eventId.
+  @@index([userId])
 }

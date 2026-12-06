@@ -91,6 +91,13 @@ fix now. Using one is itself a decision: note it in the Progress Log.
 All free except a few cents of S3. Each step that touches AWS or the server is asked for by the
 production guard.
 
+**Done 2026-12-06** (steps 1–4; step 5 with the first production deploy after that). Notes:
+production's buckets are the old `jaxside-staging-*` names; staging's are `jaxside-stage-*`.
+The SES SMTP password is derived from the IAM secret key (AWS's documented algorithm). The
+staging database got the 4,609 places from production with their counts zeroed (a database-to-
+database copy on the server; nothing left it). If `staging.env` is ever remade, delete it first
+and rerun `make-env.mjs`, then `deploy.sh staging --env`.
+
 1. AWS: buckets `jaxside-stage-media` and `jaxside-stage-quarantine` (private, block public
    access; quarantine with the same 2-day expiry), IAM user `jaxside-stage-app` with
    `deploy/staging-env/iam-staging-policy.json`, an access key and its SES SMTP password →
@@ -98,7 +105,10 @@ production guard.
 2. `node deploy/staging-env/make-env.mjs` → `deploy/staging-env/secrets/staging.env`.
 3. `bash deploy/staging/deploy.sh staging --env` (first deploy: empty database, migrations, seed).
 4. Copy the Places directory into staging (export the `BusinessPlace` rows from production,
-   import into staging; no people's data), and create test accounts + an admin in staging.
+   import into staging; no people's data), and create test accounts + an admin in staging:
+   Kenny signs up in a staging build, then on the server
+   `cd /opt/jaxside-staging && docker compose exec app-staging npm run admin:promote -- <name>`
+   and `... npm run demo:data -- --near <name>` (demo people and posts; staging only).
 5. Production deploy of the same commit (`deploy.sh production`): this installs the Caddyfile that
    sends `staging-api.jaxside.com` to the staging stack. From then on, staging builds and the
    staging channel see only staging data.
