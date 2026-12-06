@@ -5,9 +5,9 @@
  * Exit 0 only when the "CI" workflow finished successfully for the commit. Used by
  * deploy/staging/deploy.sh before a production deploy; handy on its own too.
  *
- * The repo is private, so it needs a read-only token: a fine-grained GitHub token for
- * Feierstein1/JaxSideApp with "Actions: Read" (nothing else), in GITHUB_TOKEN or in the
- * git-ignored file deploy/staging/secrets/github-token.txt.
+ * While the repo is public no login is needed. If it's made private, it needs a read-only
+ * token: a fine-grained GitHub token for Feierstein1/JaxSideApp with "Actions: Read" (nothing
+ * else), in GITHUB_TOKEN or in the git-ignored file deploy/staging/secrets/github-token.txt.
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -21,18 +21,19 @@ const tokenFile = path.join(root, 'deploy/staging/secrets/github-token.txt');
 const token =
   process.env.GITHUB_TOKEN || (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : '');
 
-if (!token) {
-  console.error(`No GitHub token (GITHUB_TOKEN or ${path.relative(root, tokenFile)}); can't read CI.`);
-  console.error(`Check it yourself: https://github.com/${REPO}/actions`);
-  process.exit(1);
-}
-
 const url = `https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/runs?head_sha=${sha}&per_page=5`;
 const res = await fetch(url, {
-  headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'jaxside-release' },
+  headers: {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'jaxside-release',
+  },
 });
 if (!res.ok) {
   console.error(`GitHub answered ${res.status} for ${url}`);
+  if (!token && res.status === 404) {
+    console.error(`The repo may be private now: add a token (${path.relative(root, tokenFile)}).`);
+  }
   process.exit(1);
 }
 const { workflow_runs: runs = [] } = await res.json();
