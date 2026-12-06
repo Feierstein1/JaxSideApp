@@ -33,6 +33,8 @@ jobs:
       - name: Test settings
         run: |
           cp .env.example .env
+          # One throwaway login for the local database and storage (the app refuses "change-me").
+          sed -i "s/change-me/ci$(openssl rand -hex 16)/g" .env
           k32() { node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"; }
           sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))")|" .env
           sed -i "s|^ENCRYPTION_KEYS=.*|ENCRYPTION_KEYS=v1:$(k32)|" .env
